@@ -1215,7 +1215,7 @@
         ? `<div class="bloque-gris" style="display:block;font-size:calc(14px * var(--letra));line-height:1.5">Llegó por WhatsApp y no estaba seguro de la categoría o del monto. Revisalo y confirmalo.
           ${m.clave_regla ? 'La próxima vez que escribas algo parecido, lo carga igual que como lo dejes.' : ''}</div>` : '';
     panel.innerHTML = `
-      <div class="tarjeta-cabeza"><h2>Detalle del movimiento</h2></div>
+      <div class="tarjeta-cabeza"><h2>Detalle del movimiento</h2><button type="button" class="boton-icono cerrar-hoja" data-accion="cerrar-detalle" aria-label="Cerrar">${svg('x', 20)}</button></div>
       <div class="pila-chica">
         <div style="display:flex;gap:8px;flex-wrap:wrap">${chips}</div>
         <span class="detalle-monto${claseMonto(m)}">${esc(montoMov(m))}</span>
@@ -3268,7 +3268,12 @@
       if (!fechaEnPeriodo(el.dataset.fecha)) { E.vista = 'mes'; E.mes = el.dataset.fecha.slice(0, 7); }
       location.hash = '#/movimientos';
     },
-    'sel-mov': (el) => { E.movSel = Number(el.dataset.id); pintarMovimientos(); },
+    'sel-mov': (el) => {
+      E.movSel = Number(el.dataset.id); pintarMovimientos();
+      const panel = document.getElementById('mov-detalle');
+      if (panel && matchMedia('(max-width: 760px)').matches) { panel.classList.add('abierto'); panel.scrollTop = 0; }
+    },
+    'cerrar-detalle': () => { const panel = document.getElementById('mov-detalle'); if (panel) panel.classList.remove('abierto'); },
     'filtro-origen': (el) => { E.filtros.origen = el.dataset.valor; pintarMovimientos(); },
     'limpiar-filtros': () => { E.filtros = { origen: 'todos', categoria: '', medio: '', q: '', tipo: '' }; render(); },
     'filtro-venc': (el) => { E.filtroVenc = el.dataset.valor; render(); },
