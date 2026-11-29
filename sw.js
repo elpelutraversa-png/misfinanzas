@@ -1,7 +1,7 @@
 /* Mis finanzas · permite instalar la app y abrirla aunque no haya señal (los datos se ven igual). */
-const CACHE = 'mf-2.0.1';
-const BASICOS = ['./', 'index.html', 'app.js?v=2.0.1', 'estilos.css?v=2.0.1', 'rejilla.js?v=2.0.1',
-  'tema.js?v=2.0.1', 'arranque.js?v=2.0.1', 'trabajador.js?v=2.0.1', 'python.json?v=2.0.1',
+const CACHE = 'mf-2.0.2';
+const BASICOS = ['./', 'index.html', 'app.js?v=2.0.2', 'estilos.css?v=2.0.2', 'rejilla.js?v=2.0.2',
+  'tema.js?v=2.0.2', 'arranque.js?v=2.0.2', 'trabajador.js?v=2.0.2', 'python.json?v=2.0.2',
   'logo.svg', 'icono-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (ev) => {
@@ -17,6 +17,14 @@ self.addEventListener('fetch', (ev) => {
   const propio = url.origin === location.origin;
   const motor = url.hostname === 'cdn.jsdelivr.net';
   if (!propio && !motor) return;               // la nube (Supabase) siempre va directo
+  if (propio && (ev.request.mode === 'navigate' || !url.search)) {
+    // la página y lo que no tiene versión: primero internet (para tener siempre lo último), si no hay, lo guardado
+    ev.respondWith(fetch(ev.request, { cache: 'no-cache' }).then((r) => {
+      if (r.ok) caches.open(CACHE).then((c) => c.put(ev.request, r.clone()));
+      return r;
+    }).catch(() => caches.match(ev.request, { ignoreSearch: ev.request.mode === 'navigate' })));
+    return;
+  }
   ev.respondWith(caches.open(CACHE).then(async (c) => {
     const guardada = await c.match(ev.request);
     const red = fetch(ev.request).then((r) => { if (r.ok) c.put(ev.request, r.clone()); return r; });
