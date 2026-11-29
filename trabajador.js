@@ -1,8 +1,7 @@
 /* Mis finanzas · motor en segundo plano (Web Worker con Pyodide).
    Corre el mismo programa en Python que la PC. La página le manda pedidos ("api") y tareas. */
-'use strict';
+import { loadPyodide } from 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs';
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
-importScripts(PYODIDE + 'pyodide.js');
 
 const BD = 'misfinanzas';
 let py = null;
@@ -59,7 +58,7 @@ async function iniciar(token, correo, version) {
   progreso('Cargando el motor…');
   py = await loadPyodide({ indexURL: PYODIDE });
   progreso('Preparando…');
-  await py.loadPackage(['sqlite3', 'ssl']);
+  // sqlite3 y ssl ya vienen incluidos en esta versión de Pyodide
   const fuentes = await (await fetch('python.json?v=' + encodeURIComponent(version))).json();
   py.FS.mkdirTree('/app');
   py.FS.mkdirTree('/datos');

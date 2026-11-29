@@ -4,7 +4,7 @@
   'use strict';
   const URL_NUBE = 'https://qifxbfdpnxekqnucubql.supabase.co';
   const CLAVE = 'sb_publishable_jap8e4aV_PsGBoQPlUjCOQ_ZJIR8PUX';   // pública por diseño
-  const VERSION = '2.0.2';
+  const VERSION = '2.0.3';
   const CLAVE_SESION = 'mf-sesion';
 
   // --------------------------------------------------------------- sesión
@@ -47,7 +47,7 @@
   }
 
   // ---------------------------------------------------------------- motor
-  const motor = new Worker('trabajador.js?v=' + encodeURIComponent(VERSION));
+  const motor = new Worker('trabajador.js?v=' + encodeURIComponent(VERSION), { type: 'module' });
   let siguiente = 1;
   const esperando = new Map();
   motor.onmessage = (ev) => {
