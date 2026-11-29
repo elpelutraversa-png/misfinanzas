@@ -7,7 +7,9 @@
   const ES_WEB = !!PUENTE;
   if (ES_WEB) document.documentElement.classList.add('web');
   let TOKEN = ES_WEB ? 'web' : parametros.get('t');
-  if (TOKEN) {
+  if (ES_WEB) {
+    if (!location.hash) history.replaceState(null, '', location.pathname + '#/resumen');
+  } else if (TOKEN) {
     try { sessionStorage.setItem('mf-token', TOKEN); } catch (e) { /* sin almacenamiento */ }
     history.replaceState(null, '', '/' + (location.hash || '#/resumen'));
   } else {
