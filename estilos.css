@@ -1037,3 +1037,69 @@ html[data-gesto-recuadro="sw"] * { cursor: nesw-resize !important; }
   input, select, textarea { font-size: 16px !important; } /* sin zoom al escribir */
 }
 @keyframes subir { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ------------------------------------------------ celular: versión despejada */
+.menu-mas { display: none; }
+@media (max-width: 760px) {
+  /* Menú de abajo: cuatro secciones + Más */
+  .menu { overflow: visible; justify-content: space-around; padding: 0; }
+  .menu-item { flex: 1 1 0; min-width: 0; font-size: 11px; }
+  .menu-item[data-ruta="cotizaciones"], .menu-item[data-ruta="medios"], .menu-item[data-ruta="presupuesto"], .menu-item[data-ruta="ajustes"] { display: none !important; }
+  .menu-mas { display: flex; border: 0; color: var(--sec); font: inherit; font-size: 11px; cursor: pointer; }
+  .menu-item svg, .menu-item.activo svg { width: 22px; height: 22px; padding: 3px 16px; box-sizing: content-box; border-radius: 999px; margin: 0; }
+  .menu-item.activo svg { background: var(--acento-tinte); }
+  .hoja-mas .modal-pie { display: none; }
+  .hoja-mas-lista { display: grid; gap: 4px; }
+  .hoja-mas-item { display: flex; align-items: center; gap: 14px; padding: 14px 6px; font-size: 17px; color: var(--tinta); text-decoration: none; border-radius: 12px; }
+  .hoja-mas-item:active { background: var(--fila-hover); }
+
+  /* Encabezado: título y controles chicos, sin la fecha */
+  .principal { gap: 18px; padding-top: 10px !important; }
+  .encabezado-sub { display: none; }
+  .encabezado h1, .principal h1 { font-size: 28px; letter-spacing: -0.02em; }
+  .acciones { gap: 6px; }
+  .segmentado { padding: 2px; }
+  .segmentado button { height: 32px; font-size: 13.5px; }
+  .paso-mes { border: 0; background: transparent; }
+  .paso-mes button { width: 34px; height: 34px; }
+  .paso-mes span { font-size: 15px; text-align: left; padding: 0 4px; }
+  .acciones > .paso-mes { order: -1; flex: 1 1 auto; }
+  .acciones > .segmentado:not(:first-child) { order: -1; }
+  .buscador { height: 40px; }
+
+  /* Tarjetas sin bordes: el fondo alcanza para separarlas */
+  .tarjeta, .recuadro, .kpi, .tira { border-color: transparent !important; box-shadow: none !important; }
+  .tarjeta { border-radius: 18px; }
+
+  /* Resumen en el celular: el neto grande, gastos e ingresos abajo, y lo demás en sus secciones */
+  .lienzo { row-gap: 12px; column-gap: 0; }
+  .lienzo > [data-recuadro="kpi-inversiones"], .lienzo > [data-recuadro="kpi-vencimiento"],
+  .lienzo > [data-recuadro="vencimientos"], .lienzo > [data-recuadro="inversiones"] { display: none !important; }
+  .lienzo > [data-recuadro="kpi-neto"] { order: -3; grid-column: 1 / -1 !important; background: transparent !important; padding: 4px 2px 0 !important; min-height: 0; }
+  .lienzo > [data-recuadro="kpi-neto"] .kpi-valor { font-size: 42px !important; letter-spacing: -0.03em; line-height: 1.1; }
+  .lienzo > [data-recuadro="kpi-neto"] .kpi-etiqueta { font-size: 14px; }
+  .lienzo > [data-recuadro="kpi-gastado"] { order: -2; border-radius: 18px 0 0 18px !important; }
+  .lienzo > [data-recuadro="kpi-ingresos"] { order: -2; border-radius: 0 18px 18px 0 !important; box-shadow: inset 1px 0 0 var(--linea) !important; }
+  .lienzo > [data-recuadro="ultimos"] { order: -1; height: auto !important; }
+  .lienzo > [data-recuadro="ultimos"] .tabla-caja { overflow: visible; }
+  .lienzo > [data-recuadro="categorias"] { height: auto !important; max-height: 420px; }
+  .lienzo > [data-recuadro="grafica"] { height: 300px !important; }
+  .lienzo > .recuadro.kpi { min-height: 0; }
+  .kpi-pie > * + * { display: none; }   /* una sola línea de detalle */
+  .kpi-cabeza .chip { display: none; }
+  .tabla-ultimos tbody tr:nth-child(n+6) { display: none !important; }
+
+  /* Movimientos: balance grande, gastos e ingresos; lo demás se filtra con los chips */
+  .tira { grid-template-columns: 1fr 1fr !important; background: transparent !important; gap: 0; }
+  .tira > div { border: 0 !important; }
+  .tira > div:nth-child(1), .tira > div:nth-child(5) { display: none !important; }
+  .tira > div:nth-child(4) { order: -1; grid-column: 1 / -1; padding: 2px 2px 12px; background: transparent !important; }
+  .tira > div:nth-child(4) .val { font-size: 38px; letter-spacing: -0.03em; }
+  .tira > div:nth-child(2), .tira > div:nth-child(3) { background: var(--tarjeta); }
+  .tira > div:nth-child(2) { border-radius: 18px 0 0 18px; }
+  .tira > div:nth-child(3) { border-radius: 0 18px 18px 0; box-shadow: inset 1px 0 0 var(--linea); }
+  .filtros-der { display: none; }
+  #mov-tabla tr.clic td:nth-child(3) .chip, .tabla-ultimos td.col-cat .chip { background: transparent !important; border: 0 !important; padding: 0 !important; color: var(--apagado) !important; }
+  .monto-caja { background: transparent !important; border: 0 !important; padding: 0 !important; font-size: 15.5px; font-weight: 600; }
+  .monto-caja.ingreso { color: var(--chip-verde-texto) !important; }
+}

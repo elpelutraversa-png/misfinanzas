@@ -447,6 +447,8 @@
       a.classList.toggle('activo', activo);
       if (activo) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    const mas = document.querySelector('.menu-mas');
+    if (mas) mas.classList.toggle('activo', ['cotizaciones', 'medios', 'presupuesto', 'ajustes'].includes(ruta));
     const id = ++renderId;
     if (E.tablero && ruta !== 'resumen') { E.tablero.destruir(); E.tablero = null; }
     try {
@@ -3127,6 +3129,14 @@
 
   // ============================================================== ACCIONES
   const ACCIONES = {
+    'menu-mas': () => {
+      const extra = ['cotizaciones', 'medios', 'presupuesto', 'ajustes'];
+      const links = extra.map((r) => {
+        const orig = document.querySelector(`.menu-item[data-ruta="${r}"]`);
+        return orig ? `<a href="#/${r}" class="hoja-mas-item" data-cerrar-modal>${orig.innerHTML}</a>` : '';
+      }).join('');
+      abrirModal({ titulo: 'Más', clase: 'chico hoja-mas', cuerpo: `<nav class="hoja-mas-lista">${links}</nav>`, pie: '' });
+    },
     recargar: () => refrescar(),
     'nuevo-mov': () => abrirMovimiento(null, 'gasto'),
     'nuevo-ingreso': () => abrirMovimiento(null, 'ingreso'),
