@@ -224,13 +224,13 @@
       'inv-tabla': ['Tus inversiones', 'Cada inversión con lo que pusiste, lo que vale hoy, cuánto rindió y cuándo vence.'],
       'inv-avisos': ['Vencimientos y avisos', 'Las inversiones que vencen pronto. Podés elegir de cuáles querés que te avise la app en el Resumen.'],
       vencimientos: ['Vencimientos', 'Todas las fechas por venir, en orden: inversiones que vencen, cierres y pagos de tarjetas de crédito y cobros de ingresos fijos.'],
-      medio: ['Este medio de pago', `Lo que entró (ingresos), lo que salió (egresos) y lo que pasaste a otras cuentas tuyas o recibiste de ellas, ${per}. El total suma todo eso. No es el saldo de la cuenta, porque la app no sabe con cuánto empezaste.`],
+      medio: ['Este medio de pago', `Lo que entró (ingresos), lo que salió (egresos) y lo que pasaste a otras cuentas tuyas o recibiste de ellas, ${per}. El total suma todo eso. No es el saldo de la cuenta, porque la app no sabe con cuánto empezaste. De las tarjetas solo se guardan los últimos 4 números.`],
       'medio-credito': ['Tarjeta de crédito', `Lo que gastaste con la tarjeta ${per} y, abajo, cuándo cierra, cuándo vence el pago y cuánto llevás gastado en el ciclo actual.`],
       'sin-medio': ['Sin medio de pago', `Los movimientos ${per} que no tienen cuenta ni tarjeta asignada. Editalos y elegí de dónde salió la plata para que cuenten en ese medio.`],
-      'pres-total': ['Presupuesto mensual', 'El máximo que querés gastar por mes. La barra muestra cuánto llevás gastado este mes y se pone roja si te pasás.'],
+      'pres-total': ['Presupuesto mensual', 'El máximo que querés gastar por mes, en pesos. La barra muestra cuánto llevás gastado este mes y se pone roja si te pasás.'],
       'pres-fijos': ['Ingresos fijos', 'Los ingresos que cobrás todos los meses (como el sueldo). La app los carga sola el día de cobro, teniendo en cuenta los feriados de Uruguay.'],
       'pres-ing': ['Categorías de ingreso', 'Las categorías para clasificar lo que entra. Podés agregar las tuyas.'],
-      'pres-cats': ['Por categoría', 'Un límite opcional para cada categoría de gasto, con lo que llevás gastado este mes en cada una.'],
+      'pres-cats': ['Por categoría', 'Un límite opcional para cada categoría de gasto, con lo que llevás gastado este mes en cada una. El monto se guarda solo al salir del campo.'],
     };
   }
 
@@ -610,6 +610,29 @@
     const clase = m.tipo === 'ingreso' ? 'ingreso' : m.tipo === 'transferencia' ? 'neutro' : 'gasto';
     return `<td class="monto"><span class="monto-caja ${clase}">${esc(montoMov(m))}</span></td>`;
   }
+  // Un dibujito para cada categoría, según su nombre
+  const EMOJI_CATS = [
+    [/super|almacen|feria|kiosco|mercado|compras/, '🛒'], [/comida|restoran|resto|delivery|pedido|cafe|bar\b|almuerzo|cena/, '🍔'],
+    [/servicio|luz|ute\b|agua|ose\b|internet|antel|telefon|celular|factura/, '💡'], [/transporte|omnibus|bus\b|taxi|uber|nafta|combustible|auto\b|estacionamiento|peaje/, '🚌'],
+    [/hogar|casa|alquiler|expensa|gastos comunes|limpieza|garrafa/, '🏠'], [/ocio|salida|entreten|cine|juego|streaming|suscrip|netflix|spotify/, '🎬'],
+    [/salud|farmacia|medic|mutualista|doctor|dentista|remedio/, '💊'], [/educa|estudio|facultad|curso|libro|liceo|escuela/, '📚'],
+    [/ropa|vestimenta|calzado|indumentaria/, '👕'], [/mascota|perro|gato|veterin/, '🐾'], [/regalo|cumple/, '🎁'], [/viaje|vacacion|hotel|pasaje/, '✈️'],
+    [/impuesto|tribut|patente|dgi|bps|irpf/, '🧾'], [/tecno|electron|computa/, '💻'], [/deporte|gimnasio|gym|club/, '⚽'],
+    [/sueldo|salario|aguinaldo|trabajo|honorario|freelance/, '💼'], [/inversi|ahorro|interes|dividend|plazo fijo/, '📈'],
+    [/tarjeta|banco|comision/, '💳'], [/belleza|peluquer|cuidado personal/, '💇'], [/^otr/, '📦'],
+  ];
+  function emojiCat(nombre) {
+    if (!nombre) return '';
+    const n = String(nombre).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    for (const [re, e] of EMOJI_CATS) if (re.test(n)) return e;
+    return '🏷️';
+  }
+  const iconoCat = (nombre, tam = '') => (nombre ? `<span class="emoji-cat${tam ? ' ' + tam : ''}" aria-hidden="true">${emojiCat(nombre)}</span>` : '');
+  // El círculo de cada movimiento: el dibujito de su categoría (o cómo se cargó, si no tiene)
+  const circuloMov = (m, origen) => (m.categoria_nombre && m.tipo !== 'transferencia'
+    ? `<span class="icono-circulo emoji" title="${esc(origen.texto)}">${emojiCat(m.categoria_nombre)}</span>`
+    : `<span class="icono-circulo">${svg(origen.icono, 18)}</span>`);
+
   function celdaCategoria(m) {
     if (m.tipo === 'transferencia') return '<span class="cat-chip">Entre mis cuentas</span>';
     return m.categoria_nombre ? `<span class="cat-chip">${esc(m.categoria_nombre)}</span>` : '<span class="cat-chip ambar">Sin categoría</span>';
@@ -654,7 +677,7 @@
       pieGasto = `<div class="progreso${excedido ? ' excedido' : ''}" aria-hidden="true"><div style="width:${Math.min(100, p * 100).toFixed(1)}%"></div></div>
         <span>${excedido ? `Te pasaste <strong>${dinero(cv(r.gastos - r.presupuesto), mon, { redondo: true })}</strong> del presupuesto` : `${Math.round(p * 100)}% del presupuesto · quedan ${dinero(cv(r.presupuesto - r.gastos), mon, { redondo: true })}`}</span>`;
     } else {
-      pieGasto = '<span><a href="#/presupuesto">Definí un presupuesto mensual</a> para ver cuánto te queda.</span>';
+      pieGasto = '<span><a href="#/presupuesto">Poner presupuesto</a></span>';
     }
     // KPI ingresos
     let pieIngreso;
@@ -1003,7 +1026,7 @@
       cats = cats.slice(0, tope - 1).concat([{ nombre: 'Otras categorías', total: resto }]);
     }
     const max = Math.max(...cats.map((c) => c.total), 1);
-    const filas = cats.map((c) => `<span class="nombre" title="${esc(c.nombre)}">${esc(c.nombre)}</span>
+    const filas = cats.map((c) => `<span class="nombre" title="${esc(c.nombre)}">${iconoCat(c.nombre === 'Otras categorías' ? 'Otros' : c.nombre)}${esc(c.nombre)}</span>
       <div class="cat-pista" aria-hidden="true"><div style="width:${Math.max(1, (c.total / max) * 100).toFixed(1)}%"></div></div>
       <span class="valor">${esc(dinero(c.total, mon, { redondo: true }))}</span>`).join('');
     return `${cabeza}<div class="lista-categorias">${filas}</div>`;
@@ -1033,7 +1056,7 @@
       const origen = ORIGENES[m.origen] || ORIGENES.manual;
       const revisar = m.estado === 'revisar' ? '<span class="chip ambar chico">Por revisar</span>' : '';
       return `<tr class="clic" data-accion="ver-mov" data-id="${m.id}" data-fecha="${esc(m.fecha)}">
-        <td><div class="detalle-celda"><span class="icono-circulo">${svg(origen.icono, 18)}</span><span class="titulo"><span class="corta" title="${esc(descripcionMov(m))}">${esc(descripcionMov(m))}</span>${revisar}</span></div></td>
+        <td><div class="detalle-celda">${circuloMov(m, origen)}<span class="titulo"><span class="corta" title="${esc(descripcionMov(m))}">${esc(descripcionMov(m))}</span>${revisar}</span></div></td>
         <td class="sec col-origen">${esc(origen.texto)}</td>
         <td class="col-cat">${celdaCategoria(m)}</td>
         <td class="sec nw col-medio">${esc(medioDeMov(m) || '—')}</td>
@@ -1184,7 +1207,7 @@
         const sel = m.id === E.movSel;
         const revisarChip = m.estado === 'revisar' ? '<span class="chip ambar chico">Por revisar</span>' : '';
         return `<tr class="clic${sel ? ' seleccionada' : ''}" data-accion="sel-mov" data-id="${m.id}">
-          <td><div class="detalle-celda"><span class="icono-circulo">${svg(origen.icono, 18)}</span><span class="titulo">${esc(descripcionMov(m))}${revisarChip}</span></div></td>
+          <td><div class="detalle-celda">${circuloMov(m, origen)}<span class="titulo">${esc(descripcionMov(m))}${revisarChip}</span></div></td>
           <td class="sec">${esc(origen.texto)}</td>
           <td>${celdaCategoria(m)}</td>
           <td class="sec nw">${esc(medioDeMov(m) || '—')}</td>
@@ -1610,7 +1633,7 @@
           <dl class="datos-inv">${datos.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
         </div>`,
       pie: `${clave ? `<button type="button" class="boton texto" data-ver-cotizacion="${esc(clave)}">${svg('tendencia', 18)}Ver la cotización de ${esc(inv.simbolo.toUpperCase())}</button>` : ''}
-        <span class="espacio"></span><button type="button" class="boton sec" data-cerrar-modal>Cerrar</button>`,
+        <span class="espacio"></span>${E.datos.inv && (E.datos.inv.cerradas || []).some((x) => x.id === inv.id) ? '' : `<button type="button" class="boton texto solo-celu" data-accion="cerrar-inv" data-id="${inv.id}">${svg('archivar', 17)}Cobrada</button><button type="button" class="boton sec solo-celu" data-accion="editar-inv" data-id="${inv.id}">${svg('lapiz', 17)}Editar</button>`}<button type="button" class="boton sec" data-cerrar-modal>Cerrar</button>`,
       alAbrir: (form) => {
         const cargar = async () => {
           const caja = form.querySelector('#det-grafico');
@@ -1709,7 +1732,7 @@
     const filas = d.items.map((i) => filaInversion(i, false)).join('') + (E.verCerradas ? d.cerradas.map((i) => filaInversion(i, true)).join('') : '');
     const verCerradas = d.cerradas.length ? `<button type="button" class="enlace" data-accion="ver-cerradas">${E.verCerradas ? 'Ocultar cerradas' : `Ver cerradas (${d.cerradas.length})`}</button>` : '';
     return `<div class="tarjeta-cabeza" style="padding:20px 26px 8px"><h2 id="t-tabla">Tus inversiones</h2><span style="display:flex;gap:16px;align-items:center"><span class="texto-apagado">${d.items.length} activa${d.items.length === 1 ? '' : 's'}</span>${verCerradas}</span></div>
-      <div class="tabla-caja">${filas ? `<table class="tabla borde-24" style="min-width:1040px">
+      <div class="tabla-caja">${filas ? `<table class="tabla borde-24 tabla-inv">
         <thead><tr><th scope="col">Instrumento</th><th scope="col">Tipo</th><th scope="col" class="der">Invertido</th><th scope="col" class="der">Valor actual</th><th scope="col" class="der">Ganancia</th><th scope="col" class="der">Rendimiento</th><th scope="col">Vencimiento</th><th scope="col" class="der"><span class="oculto-visual">Acciones</span></th></tr></thead>
         <tbody>${filas}</tbody></table>` : vacio('tendencia', 'No hay inversiones activas', 'Las que marcaste como cobradas están en "Ver cerradas".')}</div>`;
   }
@@ -1754,8 +1777,7 @@
         </div>
       </header>
       <div class="cot-cuerpo">
-        <nav class="tarjeta cot-lista con-ayuda" aria-label="Cotizaciones que sigue la app">${d.items.map(item).join('')}
-          <span class="texto-apagado cot-nota">Acá aparecen el dólar, la UI y las acciones, ETF y cripto de tus inversiones.</span>${ayuda('cot-lista')}</nav>
+        <nav class="tarjeta cot-lista con-ayuda" aria-label="Cotizaciones que sigue la app">${d.items.map(item).join('')}${ayuda('cot-lista')}</nav>
         <section class="tarjeta cot-grafico con-ayuda" id="cot-grafico" aria-label="Gráfica de la cotización">${cargandoGrafico()}${ayuda('cot-grafico')}</section>
       </div>`;
     pintarGraficoCot(id);
@@ -1905,7 +1927,6 @@
         </div>
       </header>
       <div class="desplazable pila" style="gap:24px">
-        <p class="texto-sec" style="margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${svg('escudo', 20)}Total = ingresos − egresos ± lo que moviste entre tus cuentas, ${esc(periodoTexto)}. De las tarjetas solo se guardan los últimos 4 números.</p>
         <div class="rejilla-tarjetas">${activos.map(tarjeta).join('')}${sinMedio}</div>
         ${ocultos.length ? `<div class="grupo-mes">Ocultos (usados en movimientos viejos)</div><div class="rejilla-tarjetas">${ocultos.map(tarjeta).join('')}</div>` : ''}
       </div>`;
@@ -1921,7 +1942,7 @@
       else estado = '';
       const medio = f.medio_nombre ? ` · ${esc(nombreMedio({ nombre: f.medio_nombre, ultimos4: f.medio_ultimos4 }))}` : '';
       return `<div class="fijo-fila${f.activo ? '' : ' pausado'}">
-        <span class="icono-circulo">${svg('repetir', 18)}</span>
+        <span class="icono-circulo emoji">${emojiCat(f.categoria_nombre || 'Sueldo')}</span>
         <div class="texto"><span class="titulo">${esc(f.descripcion)}</span>
           <span class="regla">${esc(f.texto_regla)}${medio}${f.monto_variable ? ' · monto variable' : ''}</span>
           <span>${estado}</span></div>
@@ -1955,7 +1976,7 @@
       const prog = c.presupuesto ? Math.min(100, (c.gastado / c.presupuesto) * 100) : null;
       const excedido = c.presupuesto && c.gastado > c.presupuesto;
       return `<tr${c.activa ? '' : ' style="opacity:.55"'}>
-        <td><span style="font-weight:500">${esc(c.nombre)}</span>${c.activa ? '' : ' <span class="chip gris chico">Oculta</span>'}</td>
+        <td class="pres-nombre">${iconoCat(c.nombre)}<span style="font-weight:500">${esc(c.nombre)}</span>${c.activa ? '' : ' <span class="chip gris chico">Oculta</span>'}</td>
         <td class="der"><label class="oculto-visual" for="pres-${c.id}">Presupuesto de ${esc(c.nombre)}</label>
           <input id="pres-${c.id}" class="input-presupuesto" inputmode="decimal" placeholder="Sin límite" data-cambio="presupuesto-cat" data-id="${c.id}" value="${esc(editableMonto(c.presupuesto))}"></td>
         <td class="der nw">${esc(dinero(c.gastado, 'UYU'))}</td>
@@ -1966,7 +1987,7 @@
           <button type="button" class="boton-icono" data-accion="borrar-cat" data-id="${c.id}" title="Eliminar" aria-label="Eliminar ${esc(c.nombre)}">${svg('basura', 17)}</button>
         </td></tr>`;
     };
-    const filaIngreso = (c) => `<div class="inv-fila" style="min-height:52px${c.activa ? '' : ';opacity:.55'}"><div class="texto"><span>${esc(c.nombre)}</span><span>${c.activa ? 'Ingreso' : 'Oculta'}</span></div>
+    const filaIngreso = (c) => `<div class="inv-fila" style="min-height:52px${c.activa ? '' : ';opacity:.55'}">${iconoCat(c.nombre, 'grande')}<div class="texto"><span>${esc(c.nombre)}</span>${c.activa ? '' : '<span>Oculta</span>'}</div>
       <button type="button" class="boton-icono" data-accion="renombrar-cat" data-id="${c.id}" aria-label="Cambiar nombre de ${esc(c.nombre)}">${svg('lapiz', 17)}</button>
       <button type="button" class="boton-icono" data-accion="ocultar-cat" data-id="${c.id}" aria-label="${c.activa ? 'Ocultar' : 'Mostrar'} ${esc(c.nombre)}">${svg(c.activa ? 'archivar' : 'reabrir', 17)}</button>
       <button type="button" class="boton-icono" data-accion="borrar-cat" data-id="${c.id}" aria-label="Eliminar ${esc(c.nombre)}">${svg('basura', 17)}</button></div>`;
@@ -1978,7 +1999,7 @@
       <div class="desplazable">
         <div class="dos-mitades">
           <section class="tarjeta pila con-ayuda" aria-labelledby="t-total">${ayuda('pres-total')}
-            <div class="tarjeta-titulos"><h2 id="t-total" style="margin:0;font-size:calc(17px * var(--letra))">Presupuesto mensual</h2><span class="texto-apagado">Cuánto querés gastar como máximo por mes (en pesos)</span></div>
+            <div class="tarjeta-titulos"><h2 id="t-total" style="margin:0;font-size:calc(17px * var(--letra))">Presupuesto mensual</h2></div>
             <form class="campo-linea" data-form="presupuesto-total">
               <label class="campo" style="flex:1;min-width:200px"><span>Monto por mes</span><input name="monto" inputmode="decimal" placeholder="Ej: 55.000" value="${esc(editableMonto(total))}"></label>
               <button type="submit" class="boton">Guardar</button>
@@ -1991,7 +2012,7 @@
           </section>
           ${seccionIngresosFijos(listaFijos.items)}
           <section class="tarjeta pila con-ayuda" aria-labelledby="t-ing">${ayuda('pres-ing')}
-            <div class="tarjeta-titulos"><h2 id="t-ing" style="margin:0;font-size:calc(17px * var(--letra))">Categorías de ingreso</h2><span class="texto-apagado">Para clasificar lo que entra</span></div>
+            <div class="tarjeta-titulos"><h2 id="t-ing" style="margin:0;font-size:calc(17px * var(--letra))">Categorías de ingreso</h2></div>
             <div>${ingresos.map(filaIngreso).join('')}</div>
             <form class="campo-linea" data-form="nueva-cat" data-tipo="ingreso">
               <label class="campo" style="flex:1;min-width:200px"><span>Nueva categoría de ingreso</span><input name="nombre" maxlength="40" placeholder="Ej: Aguinaldo"></label>
@@ -2000,8 +2021,8 @@
           </section>
         </div>
         <section class="tarjeta pila con-ayuda" style="margin-top:24px" aria-labelledby="t-cats">${ayuda('pres-cats')}
-          <div class="tarjeta-titulos"><h2 id="t-cats" style="margin:0;font-size:calc(17px * var(--letra))">Por categoría</h2><span class="texto-apagado">Opcional: poné un límite a las categorías que quieras controlar. Se guarda solo al salir del campo.</span></div>
-          <div class="tabla-caja"><table class="tabla borde-0" style="min-width:760px">
+          <div class="tarjeta-titulos"><h2 id="t-cats" style="margin:0;font-size:calc(17px * var(--letra))">Por categoría</h2></div>
+          <div class="tabla-caja"><table class="tabla borde-0 tabla-pres">
             <thead><tr><th scope="col">Categoría</th><th scope="col" class="der">Presupuesto ($U)</th><th scope="col" class="der">Gastado</th><th scope="col">Uso</th><th scope="col" class="der"><span class="oculto-visual">Acciones</span></th></tr></thead>
             <tbody>${gastos.map(filaCat).join('')}</tbody></table></div>
           ${d.sin_categoria ? `<span class="texto-apagado">Además, ${esc(dinero(d.sin_categoria, 'UYU'))} de gastos sin categoría.</span>` : ''}
@@ -2073,8 +2094,7 @@
 
   function seccionNube(n) {
     n = n || {};
-    const titulo = `<div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-nube">Nube · PC y celular</h2>
-        <span class="sub">Tus datos se guardan en tu nube (Supabase) para usarlos desde la PC y el celular. Solo vos podés entrar.</span></div>
+    const titulo = `<div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-nube">Nube · PC y celular</h2></div>
         ${n.conectado ? '<span class="chip verde">Sincronizada</span>' : '<span class="chip azul">Sin conectar</span>'}</div>`;
     const estado = n.conectado ? `<div class="ajuste-fila"><span class="seccion-titulo">Estado</span>
         <span>${esc(n.correo || '')}${n.correo ? ' · ' : ''}Última sincronización: ${esc(hace(n.ultimo_contacto))} · ${esc(String(n.seq || 0))} cambios guardados</span>
@@ -2254,7 +2274,8 @@
     const col = T.colores(cfg, oscuro);
     const avisos = T.avisos(cfg);
     const seg = (accion, valor, actual, texto) => `<button type="button" data-accion="${accion}" data-valor="${valor}" aria-pressed="${String(valor) === String(actual)}">${texto}</button>`;
-    const grupo = (titulo, contenido, id) => `<div class="ajuste-grupo"${id ? ` id="${id}"` : ''}><span class="seccion-titulo">${titulo}</span>${contenido}</div>`;
+    const SOLO_PANTALLA_GRANDE = ['Tamaño de letra', 'Densidad', 'Recuadros del Resumen'];   // en el celular no se usan
+    const grupo = (titulo, contenido, id) => `<div class="ajuste-grupo${SOLO_PANTALLA_GRANDE.includes(titulo) ? ' solo-grande' : ''}"${id ? ` id="${id}"` : ''}><span class="seccion-titulo">${titulo}</span>${contenido}</div>`;
     const avisoDe = (campos) => avisos.filter((a) => campos.includes(a.campo))
       .map((a) => `<span class="aviso-color" role="status">${svg('alerta', 17)}${esc(a.texto)}</span>`).join('');
     const muestras = (accion, lista, elegido, actual, etiqueta) => `<div class="muestras" role="group" aria-label="${esc(etiqueta)}">
@@ -2289,7 +2310,7 @@
         <div class="apariencia-cols">
           <div>
             ${grupo('Tema', `<div class="segmentado" role="group" aria-label="Tema">${seg('ap-tema', 'claro', cfg.tema, 'Claro')}${seg('ap-tema', 'oscuro', cfg.tema, 'Oscuro')}${seg('ap-tema', 'sistema', cfg.tema, 'Como Windows')}</div>`)}
-            ${grupo('Temas listos', `<div class="temas-listos">${temasListos}</div><span class="nota-ajuste">Cada uno cambia el color principal y los de la gráfica. Después podés retocarlos.</span>`)}
+            ${grupo('Temas listos', `<div class="temas-listos">${temasListos}</div>`)}
             ${grupo('Color principal <span class="texto-apagado" style="font-weight:400">(botones, menú y enlaces)</span>',
               muestras('ap-acento', MUESTRAS_ACENTO, cfg.acento, col.acento, 'Color principal')
               + (cfg.acento ? '<button type="button" class="enlace enlace-chico" style="align-self:flex-start" data-accion="ap-acento-tema">Usar el del tema</button>' : '')
@@ -2307,8 +2328,7 @@
           <div>
             ${grupo('Tamaño de letra', `<div class="segmentado" role="group" aria-label="Tamaño de letra">${seg('ap-letra', 90, cfg.letra, 'Chica')}${seg('ap-letra', 100, cfg.letra, 'Normal')}${seg('ap-letra', 110, cfg.letra, 'Grande')}${seg('ap-letra', 120, cfg.letra, 'Muy grande')}</div>`)}
             ${grupo('Tipografía', `<div class="fuentes-lista" role="group" aria-label="Tipografía">${fuentes}</div>`)}
-            ${grupo('Densidad', `<div class="segmentado" role="group" aria-label="Densidad">${seg('ap-densidad', 'compacta', cfg.densidad, 'Compacta')}${seg('ap-densidad', 'normal', cfg.densidad, 'Normal')}${seg('ap-densidad', 'espaciosa', cfg.densidad, 'Espaciosa')}</div>
-              <span class="nota-ajuste">Compacta entra más información; espaciosa deja más aire entre las cosas.</span>`)}
+            ${grupo('Densidad', `<div class="segmentado" role="group" aria-label="Densidad">${seg('ap-densidad', 'compacta', cfg.densidad, 'Compacta')}${seg('ap-densidad', 'normal', cfg.densidad, 'Normal')}${seg('ap-densidad', 'espaciosa', cfg.densidad, 'Espaciosa')}</div>`)}
             ${grupo('Bordes', `<div class="segmentado" role="group" aria-label="Esquinas">${seg('ap-bordes', 'redondeados', cfg.bordes, 'Redondeados')}${seg('ap-bordes', 'suaves', cfg.bordes, 'Suaves')}${seg('ap-bordes', 'rectos', cfg.bordes, 'Rectos')}</div>
               <div class="segmentado" role="group" aria-label="Sombra">${seg('ap-sombra', 'no', cfg.sombra ? 'si' : 'no', 'Sin sombra')}${seg('ap-sombra', 'si', cfg.sombra ? 'si' : 'no', 'Con sombra')}</div>`)}
             ${grupo('Recuadros del Resumen', `<span class="texto-sec">Mové, agrandá, achicá u ocultá los recuadros del Resumen directamente sobre la pantalla.</span>
@@ -2400,17 +2420,16 @@
           <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-cot">Cotizaciones</h2></div>
             <span style="display:flex;gap:8px;align-items:center"><a class="boton texto chico" href="#/cotizaciones">${svg('tendencia', 17)}Ver gráficas</a>
             <button type="button" class="boton sec chico" data-accion="actualizar-cot">${svg('refrescar', 17)}Actualizar ahora</button></span></div>
-          <div class="tabla-caja"><table class="tabla borde-0"><thead><tr><th scope="col">Dato</th><th scope="col" class="der">Valor</th><th scope="col">Fuente</th><th scope="col">Del día</th><th scope="col">Descargado</th></tr></thead><tbody>${filas}</tbody></table></div>
+          <div class="tabla-caja"><table class="tabla borde-0 tabla-cot"><thead><tr><th scope="col">Dato</th><th scope="col" class="der">Valor</th><th scope="col">Fuente</th><th scope="col">Del día</th><th scope="col">Descargado</th></tr></thead><tbody>${filas}</tbody></table></div>
           ${errores}
           <div class="ajuste-fila"><span class="seccion-titulo">Valores a mano (opcional)</span>
-            <span class="ayuda">Si completás alguno, se usa en lugar del automático. Dejalo vacío para volver al automático.</span>
             <form class="campo-linea" data-form="manuales">
               <label class="campo" style="flex:1;min-width:150px"><span>Dólar en pesos</span><input name="manual_usd_uyu" inputmode="decimal" placeholder="Automático" value="${esc(editable(a.manual_usd_uyu))}"></label>
               <label class="campo" style="flex:1;min-width:150px"><span>Unidad Indexada</span><input name="manual_ui" inputmode="decimal" placeholder="Automático" value="${esc(editable(a.manual_ui))}"></label>
               <button type="submit" class="boton sec">Guardar</button></form></div>
         </section>
         <section class="tarjeta pila" aria-labelledby="a-avisos">
-          <div class="tarjeta-titulos"><h2 id="a-avisos" style="margin:0;font-size:calc(17px * var(--letra))">Avisos de vencimientos</h2><span class="texto-apagado">Cuántos días antes te aviso en la pantalla de Resumen</span></div>
+          <div class="tarjeta-titulos"><h2 id="a-avisos" style="margin:0;font-size:calc(17px * var(--letra))">Avisos de vencimientos</h2></div>
           <form class="campo-linea" data-form="dias-aviso">
             <label class="campo" style="width:160px"><span>Días de anticipación</span><input name="dias" type="number" min="0" max="60" value="${esc(a.dias_aviso || '3')}"></label>
             <button type="submit" class="boton sec">Guardar</button></form>
@@ -2566,7 +2585,7 @@
     };
     const medios = E.base.medios.filter((m) => m.activo || (fijo && m.id === fijo.medio_id));
     const chipsCat = () => E.base.categorias.filter((c) => c.tipo === 'ingreso' && (c.activa || c.id === st.categoria))
-      .map((c) => `<button type="button" data-cat="${c.id}" aria-pressed="${c.id === st.categoria}">${esc(c.nombre)}</button>`).join('');
+      .map((c) => `<button type="button" data-cat="${c.id}" aria-pressed="${c.id === st.categoria}">${iconoCat(c.nombre)}${esc(c.nombre)}</button>`).join('');
     const valorHabil = fijo && fijo.regla !== 'dia' ? `${fijo.regla === 'habil_inicio' ? 'inicio' : 'fin'}:${fijo.numero}` : 'fin:2';
     const ORD = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo', 'Noveno', 'Décimo'];
     const FIN = ['Último', 'Penúltimo', 'Antepenúltimo', '4° antes del final', '5° antes del final'];
@@ -2707,7 +2726,7 @@
       ? '<span class="texto-apagado">Los pases entre tus propias cuentas (por ejemplo de BROU a tu Prex) no cuentan como gasto ni como ingreso.</span>'
       : E.base.categorias
         .filter((c) => c.tipo === st.tipo && (c.activa || c.id === st.categoria))
-        .map((c) => `<button type="button" data-cat="${c.id}" aria-pressed="${c.id === st.categoria}">${esc(c.nombre)}</button>`).join('') ||
+        .map((c) => `<button type="button" data-cat="${c.id}" aria-pressed="${c.id === st.categoria}">${iconoCat(c.nombre)}${esc(c.nombre)}</button>`).join('') ||
         '<span class="texto-apagado">No hay categorías. Creá alguna en Presupuesto.</span>');
     const textoGuardar = () => (mov ? (mov.estado === 'revisar' ? 'Guardar y confirmar' : 'Guardar cambios')
       : st.tipo === 'gasto' ? 'Guardar gasto' : st.tipo === 'ingreso' ? 'Guardar ingreso' : 'Guardar');

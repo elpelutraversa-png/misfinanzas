@@ -1137,3 +1137,97 @@ html[data-gesto-recuadro="sw"] * { cursor: nesw-resize !important; }
   #mov-tira > div { padding-bottom: 10px !important; }
   #mov-tira > div:nth-child(4) { padding-bottom: 12px !important; }
 }
+
+/* ------------------------------------------------ dibujitos de categoría */
+.emoji-cat { display: inline-block; width: 1.5em; flex: none; font-size: 1em; line-height: 1; text-align: center; margin-right: 6px; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+.emoji-cat.grande { font-size: 22px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--chip); margin: 0; }
+.icono-circulo.emoji { font-size: 19px; line-height: 1; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+.lista-categorias .nombre { display: flex; align-items: center; min-width: 0; }
+.inv-fila .texto span:only-child { font-size: inherit; color: inherit; }
+.tabla-pres { min-width: 760px; }
+.pres-nombre { white-space: nowrap; }
+@media (max-width: 760px) {
+  .icono-circulo.emoji { font-size: 17px; }
+  .lista-categorias { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; column-gap: 10px; row-gap: 12px; font-size: 14.5px; }
+
+  /* Ingresos fijos: el texto con todo el ancho; monto y botones a la derecha */
+  .fijo-fila { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: start; padding: 10px 0; }
+  .fijo-fila .icono-circulo { grid-row: 1 / span 2; }
+  .fijo-fila .texto { grid-column: 2; grid-row: 1 / span 2; gap: 2px; }
+  .fijo-fila .titulo { font-size: 15px; }
+  .fijo-fila .regla { font-size: 13px; }
+  .fijo-fila .chip { white-space: normal; font-size: 12px; margin-top: 2px; display: inline-block; }
+  .fijo-fila .monto-fijo { grid-column: 3; grid-row: 1; text-align: right; font-size: 15px; }
+  .fijo-fila .acciones-fila { grid-column: 3; grid-row: 2; justify-self: end; gap: 0; margin-right: -6px; }
+  .fijo-fila .boton-icono { width: 32px; height: 32px; }
+
+  /* Presupuesto por categoría: cada categoría en dos renglones, sin deslizar */
+  .tabla-pres { min-width: 0; display: block; }
+  .tabla-pres thead { display: none; }
+  .tabla-pres tbody { display: block; }
+  .tabla-pres tr { display: grid; grid-template-columns: minmax(0, 1fr) 120px; grid-template-areas: "nom inp" "gas acc" "uso uso"; column-gap: 10px; row-gap: 2px;
+    align-items: center; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+  .tabla-pres tr:last-child { border-bottom: 0; }
+  .tabla-pres td { display: block; padding: 0 !important; border: 0 !important; min-width: 0; }
+  .tabla-pres td:nth-child(1) { grid-area: nom; overflow: hidden; text-overflow: ellipsis; }
+  .tabla-pres td:nth-child(2) { grid-area: inp; }
+  .tabla-pres td:nth-child(3) { grid-area: gas; font-size: 13px; color: var(--apagado); text-align: left !important; padding-left: 27px !important; }
+  .tabla-pres td:nth-child(3)::before { content: 'Gastado '; }
+  .tabla-pres td:nth-child(4) { grid-area: uso; font-size: 13px; padding-top: 4px !important; }
+  .tabla-pres td:nth-child(4):not(:has(.progreso-cat)) { display: none; }
+  .tabla-pres td:nth-child(5) { grid-area: acc; justify-self: end; margin-right: -6px; }
+  .tabla-pres .boton-icono { width: 32px; height: 32px; }
+  .tabla-pres .input-presupuesto { width: 100%; height: 36px; }
+  .progreso-cat { min-width: 0; }
+
+  /* Cotizaciones en Ajustes: solo dato, valor y fecha */
+  .tabla-cot { min-width: 0 !important; width: 100%; table-layout: auto; }
+  .tabla-cot th:nth-child(3), .tabla-cot td:nth-child(3), .tabla-cot th:nth-child(5), .tabla-cot td:nth-child(5) { display: none; }
+  .tabla-cot th, .tabla-cot td { padding-left: 0 !important; padding-right: 8px !important; font-size: 14px; }
+  .tabla-cot td:first-child { white-space: normal; }
+
+  /* Apariencia: temas listos compactos, de a dos */
+  .temas-listos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tema-listo { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; }
+  .tema-listo[aria-pressed="true"] { padding: 7px 9px; }
+  .tema-listo .colores { height: 20px; gap: 3px; }
+  .tema-listo .colores i { width: 7px; }
+  .tema-listo .colores b { display: none; }
+  .tema-listo .nombre { font-size: 14px; }
+  .apariencia-cols, .ajuste-grupo { gap: 10px; }
+}
+@media (max-width: 760px) {
+  .solo-grande { display: none !important; }
+  .fuentes-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .fuente-op { padding: 8px 10px; }
+  .fuente-op[aria-pressed="true"] { padding: 7px 9px; }
+  .fuente-op .muestra-texto { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fuente-op .nombre-fuente { font-size: 12px; }
+  .ajuste-grupo { gap: 8px; }
+}
+.tabla-inv { min-width: 1040px; }
+@media (max-width: 760px) {
+  /* Tus inversiones: cada una en dos renglones, sin deslizar */
+  .tabla-inv { min-width: 0; display: block; }
+  .tabla-inv thead { display: none; }
+  .tabla-inv tbody { display: block; }
+  .tabla-inv tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nom val" "ven ren";
+    column-gap: 8px; row-gap: 4px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--linea); }
+  .tabla-inv tr:last-child { border-bottom: 0; }
+  .tabla-inv td { display: block; padding: 0 !important; border: 0 !important; min-width: 0; }
+  .tabla-inv td:nth-child(1) { grid-area: nom; }
+  .tabla-inv td:nth-child(2), .tabla-inv td:nth-child(3), .tabla-inv td:nth-child(5) { display: none; }
+  .tabla-inv td:nth-child(4) { grid-area: val; text-align: right; font-size: 15px; }
+  .tabla-inv td:nth-child(6) { grid-area: ren; text-align: right; font-size: 13px; }
+  .tabla-inv td:nth-child(7) { grid-area: ven; font-size: 13px; color: var(--sec); padding-left: 22px !important; }
+  .tabla-inv td:nth-child(7) span { gap: 6px !important; font-size: 13px !important; }
+  .tabla-inv td:nth-child(7) .chip { font-size: 11.5px; padding: 1px 7px; }
+  .tabla-inv td:nth-child(8) { display: none; }   /* Editar está al tocar el nombre */
+  .tabla-inv .detalle-celda .titulo { -webkit-line-clamp: 2; }
+  .tabla-inv .detalle-celda .sub { display: block; font-size: 12.5px; color: var(--apagado); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tabla-inv .detalle-celda .texto { min-width: 0; display: flex; flex-direction: column; }
+}
+.solo-celu { display: none !important; }
+@media (max-width: 760px) { .solo-celu { display: inline-flex !important; } }
+.chips-cat .emoji-cat { margin-right: 4px; width: auto; }
+.hoja-mas-item, .hoja-mas-item:hover, .hoja-mas-item:focus { text-decoration: none !important; }
