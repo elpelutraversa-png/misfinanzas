@@ -187,6 +187,8 @@
     ojo: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     'ojo-no': '<path d="m3 3 18 18"/><path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.7M6.5 6.9C4 8.6 2.5 12 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.6-1.3"/><path d="M10 10a2.8 2.8 0 0 0 4 4"/>',
     alerta: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.01"/>',
+    'flecha-arriba': '<path d="m6 15 6-6 6 6"/>',
+    'flecha-abajo': '<path d="m6 9 6 6 6-6"/>',
   };
   function svg(nombre, tam, grosor) {
     return `<svg aria-hidden="true" width="${tam || 19}" height="${tam || 19}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${grosor || 1.8}" stroke-linecap="round" stroke-linejoin="round">${P[nombre]}</svg>`;
@@ -610,27 +612,68 @@
     const clase = m.tipo === 'ingreso' ? 'ingreso' : m.tipo === 'transferencia' ? 'neutro' : 'gasto';
     return `<td class="monto"><span class="monto-caja ${clase}">${esc(montoMov(m))}</span></td>`;
   }
+  // Dibujitos de las categorías: íconos de Material Design Icons (pictogrammers.com, licencia Apache 2.0), cada uno con su color
+  const DIBUJOS_CAT = {
+    sueldo: ['#1F9D55', 'M16 2c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5m0 8c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3m3 6h-2c0-1.2-.75-2.28-1.87-2.7L8.97 11H1v11h6v-1.44l7 1.94 8-2.5v-1c0-1.66-1.34-3-3-3M5 20H3v-7h2zm8.97.41L7 18.5V13h1.61l5.82 2.17c.34.13.57.46.57.83 0 0-2-.05-2.3-.15l-2.38-.79-.63 1.9 2.38.79c.51.17 1.04.25 1.58.25H19c.39 0 .74.24.9.57z'],
+    ingreso: ['#2E8B57', 'M5 6h18v12H5zm9 3a3 3 0 0 1 3 3 3 3 0 0 1-3 3 3 3 0 0 1-3-3 3 3 0 0 1 3-3M9 8a2 2 0 0 1-2 2v4a2 2 0 0 1 2 2h10a2 2 0 0 1 2-2v-4a2 2 0 0 1-2-2zm-8 2h2v10h16v2H1z'],
+    super: ['#2E9D5B', 'M17 18a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2c0-1.11.89-2 2-2M1 2h3.27l.94 2H20a1 1 0 0 1 1 1c0 .17-.05.34-.12.5l-3.58 6.47c-.34.61-1 1.03-1.75 1.03H8.1l-.9 1.63-.03.12a.25.25 0 0 0 .25.25H19v2H7a2 2 0 0 1-2-2c0-.35.09-.68.24-.96l1.36-2.45L3 4H1zm6 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2c0-1.11.89-2 2-2m9-7 2.78-5H6.14l2.36 5z'],
+    comida: ['#E8743B', 'M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4'],
+    servicios: ['#D99A00', 'M20 11h3v2h-3zM1 11h3v2H1zM13 1v3h-2V1zM4.92 3.5l2.13 2.14-1.42 1.41L3.5 4.93zm12.03 2.13 2.12-2.13 1.43 1.43-2.13 2.12zM12 6a6 6 0 0 1 6 6c0 2.22-1.21 4.16-3 5.2V19a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1.8c-1.79-1.04-3-2.98-3-5.2a6 6 0 0 1 6-6m2 15v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1zm-3-3h2v-2.13c1.73-.44 3-2.01 3-3.87a4 4 0 0 0-4-4 4 4 0 0 0-4 4c0 1.86 1.27 3.43 3 3.87z'],
+    transporte: ['#2F7DD1', 'M18 11H6V6h12m-1.5 11a1.5 1.5 0 0 1-1.5-1.5 1.5 1.5 0 0 1 1.5-1.5 1.5 1.5 0 0 1 1.5 1.5 1.5 1.5 0 0 1-1.5 1.5m-9 0A1.5 1.5 0 0 1 6 15.5 1.5 1.5 0 0 1 7.5 14 1.5 1.5 0 0 1 9 15.5 1.5 1.5 0 0 1 7.5 17M4 16c0 .88.39 1.67 1 2.22V20a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h8v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4z'],
+    auto: ['#3B82C4', 'M18.9 6c-.2-.6-.8-1-1.4-1h-11c-.7 0-1.2.4-1.4 1L3 12v8c0 .5.5 1 1 1h1c.6 0 1-.5 1-1v-1h12v1c0 .5.5 1 1 1h1c.5 0 1-.5 1-1v-8zM6.8 7h10.3l1.1 3H5.8zM19 17H5v-5h14zM7.5 13c.8 0 1.5.7 1.5 1.5S8.3 16 7.5 16 6 15.3 6 14.5 6.7 13 7.5 13m9 0c.8 0 1.5.7 1.5 1.5s-.7 1.5-1.5 1.5-1.5-.7-1.5-1.5.7-1.5 1.5-1.5'],
+    nafta: ['#C2571A', 'm19.77 7.23.01-.01-3.72-3.72L15 4.56l2.11 2.11c-.94.36-1.61 1.26-1.61 2.33a2.5 2.5 0 0 0 2.5 2.5c.36 0 .69-.08 1-.21v7.21a1 1 0 0 1-1 1 1 1 0 0 1-1-1V14a2 2 0 0 0-2-2h-1V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v16h10v-7.5h1.5v5A2.5 2.5 0 0 0 18 21a2.5 2.5 0 0 0 2.5-2.5V9c0-.69-.28-1.32-.73-1.77M12 13.5V19H6v-7h6zm0-3.5H6V5h6zm6 0a1 1 0 0 1-1-1 1 1 0 0 1 1-1 1 1 0 0 1 1 1 1 1 0 0 1-1 1'],
+    hogar: ['#8B5CF6', 'm12 5.69 5 4.5V18h-2v-6H9v6H7v-7.81zM12 3 2 12h3v8h6v-6h2v6h6v-8h3'],
+    ocio: ['#DB4C8E', 'm20.84 2.18-3.93.78 2.74 3.54 1.97-.4zm-6.87 1.36L12 3.93l2.75 3.53 1.96-.39zm-4.9.96-1.97.41 2.75 3.53 1.96-.39zm-4.91 1-.98.19a1.995 1.995 0 0 0-1.57 2.35L2 10l4.9-.97zM20 12v8H4v-8zm2-2H2v10a2 2 0 0 0 2 2h16c1.11 0 2-.89 2-2z'],
+    salud: ['#E0475B', 'm4.22 11.29 7.07-7.07a6.01 6.01 0 0 1 8.49 0c2.34 2.34 2.34 6.14 0 8.49l-7.07 7.07c-2.35 2.34-6.15 2.34-8.49 0a6.01 6.01 0 0 1 0-8.49m1.42 1.42a3.98 3.98 0 0 0-1.04 3.86l5.99-5.98 4.24 4.24 3.53-3.54a3.98 3.98 0 0 0 0-5.65 3.98 3.98 0 0 0-5.65 0z'],
+    educacion: ['#4361C9', 'M12 3 1 9l4 2.18v6L12 21l7-3.82v-6l2-1.09V17h2V9zm6.82 6L12 12.72 5.18 9 12 5.28zM17 16l-5 2.72L7 16v-3.73L12 15l5-2.73z'],
+    ropa: ['#1497A8', 'M16 21H8a1 1 0 0 1-1-1v-7.93l-1.3 1.05c-.39.38-1.02.38-1.41 0l-2.83-2.83a.996.996 0 0 1 0-1.41L7.34 3H9c0 1.1 1.34 2 3 2s3-.9 3-2h1.66l5.88 5.88c.39.39.39 1.02 0 1.41l-2.83 2.83c-.39.38-1.02.38-1.41 0L17 12.07V20a1 1 0 0 1-1 1m4.42-11.42-4.31-4.3c-.31.35-.68.66-1.11.92-.84.5-1.87.8-3 .8-1.7 0-3.21-.68-4.11-1.72l-4.31 4.3L5 11l3-2h1v10h6V9h1l3 2z'],
+    mascotas: ['#A0623C', 'M22.83 8.25c-.27-.75-.78-1.29-1.43-1.57-1.17-.5-2.59-.08-3.7.98q.165-.435.3-.93c.25-1.35.03-2.7-.62-3.61-.43-.62-1.05-1.01-1.74-1.12-1.54-.22-3.07 1.08-3.71 3-.64-1.95-2.19-3.24-3.74-3-.69.12-1.31.53-1.74 1.16-.64.93-.84 2.23-.56 3.58.05.26.11.5.2.73C5 6.56 3.7 6.2 2.6 6.68c-.66.29-1.16.85-1.43 1.59-.376 1.04-.25 2.31.33 3.5.84 1.63 2.32 2.64 3.71 2.64.36 0 .72-.07 1.06-.21.66-.29 1.17-.85 1.44-1.57.32-.84.29-1.86-.07-2.87.55.43 1.17.69 1.81.69.12 0 .25-.01.37-.03.68-.1 1.3-.5 1.73-1.12.15-.22.28-.46.38-.72.1.26.22.5.37.71.43.62 1.05 1.02 1.74 1.13.12.02.25.03.37.03.72 0 1.42-.33 2.02-.88-.43 1.07-.47 2.16-.14 3.06.27.73.78 1.28 1.44 1.57.34.14.7.21 1.07.21 1.38 0 2.86-1.01 3.7-2.64.58-1.19.71-2.47.33-3.52M5.84 11.93c-.12.33-.31.41-.37.43-.55.24-1.59-.36-2.17-1.49-.4-.81-.39-1.52-.25-1.93.08-.21.2-.36.35-.44.1 0 .18-.04.28-.04.58 0 1.42.57 1.92 1.54.33.68.43 1.43.24 1.93m4.07-3.77c-.12.16-.25.26-.41.28-.5.06-1.36-.71-1.65-2.1-.2-.96 0-1.68.25-2.05.12-.17.26-.29.4-.29.5-.09 1.38.69 1.66 2.1.2.97 0 1.7-.25 2.06M16 6.33c-.28 1.4-1.17 2.17-1.66 2.11-.06-.01-.22-.03-.4-.29-.25-.36-.44-1.08-.24-2.05.27-1.34 1.1-2.1 1.59-2.1h.07c.14 0 .27.11.39.27.32.46.43 1.27.25 2.06m4.7 4.54c-.58 1.13-1.62 1.73-2.17 1.49-.06-.02-.25-.1-.37-.43-.16-.5-.09-1.25.23-1.93.51-.96 1.36-1.53 1.94-1.53.1 0 .17.03.27.03h.01c.15.08.26.22.34.44.15.4.16 1.12-.25 1.93m-4.4 3.63c-1.35-1.45-2.41-4.06-4.41-4.06-2.01 0-3.01 2.65-4.42 4.06-1.06 1.09-2.85 1.89-3.03 3.38-.13 1.08.56 2.38 1.56 2.87.35.18.72.25 1.1.25 1.51 0 3.2-1.13 4.79-1.13 1.61 0 3.29 1.1 4.82 1.1.37 0 .73-.06 1.08-.22.86-.39 1.58-1.43 1.54-2.37-.07-1.63-1.92-2.66-3.03-3.88m.66 4.43a.6.6 0 0 1-.25.04c-.42 0-1.08-.22-1.71-.43-.92-.31-1.97-.67-3.11-.67s-2.19.37-3.11.69c-.63.21-1.28.44-1.68.44-.13 0-.18 0-.22-.05-.22-.11-.48-.58-.45-.83.07-.23.8-.81 1.16-1.12.44-.32.91-.67 1.3-1.09.55-.55 1-1.18 1.44-1.79.45-.62 1.2-1.68 1.56-1.68.4 0 1.19 1.12 1.67 1.78.39.56.8 1.13 1.26 1.63.39.42.8.79 1.18 1.15.54.45 1.32 1.14 1.33 1.44-.01.14-.21.42-.37.49'],
+    regalos: ['#C0267A', 'M22 12v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a1 1 0 0 1-1-1V8a2 2 0 0 1 2-2h3.17A3 3 0 0 1 6 5a3 3 0 0 1 3-3c1 0 1.88.5 2.43 1.24v-.01L12 4l.57-.77v.01C13.12 2.5 14 2 15 2a3 3 0 0 1 3 3 3 3 0 0 1-.17 1H21a2 2 0 0 1 2 2v3a1 1 0 0 1-1 1M4 20h7v-8H4zm16 0v-8h-7v8zM9 4a1 1 0 0 0-1 1 1 1 0 0 0 1 1 1 1 0 0 0 1-1 1 1 0 0 0-1-1m6 0a1 1 0 0 0-1 1 1 1 0 0 0 1 1 1 1 0 0 0 1-1 1 1 0 0 0-1-1M3 8v2h8V8zm10 0v2h8V8z'],
+    viajes: ['#0B98B5', 'M20.56 3.91c.59.59.59 1.54 0 2.12l-3.89 3.89 2.12 9.19-1.41 1.42-3.88-7.43L9.6 17l.36 2.47-1.07 1.06-1.76-3.18-3.19-1.77L5 14.5l2.5.37L11.37 11 3.94 7.09l1.42-1.41 9.19 2.12 3.89-3.89c.56-.58 1.56-.58 2.12 0'],
+    impuestos: ['#6B7F95', 'M19.5 3.5 18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2 4.5 3.5 3 2v20l1.5-1.5L6 22l1.5-1.5L9 22l1.5-1.5L12 22l1.5-1.5L15 22l1.5-1.5L18 22l1.5-1.5L21 22V2zM19 19H5V5h14zM6 15h12v2H6m0-6h12v2H6m0-6h12v2H6z'],
+    tecnologia: ['#5A6FA8', 'M4 6h16v10H4m16 2a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4c-1.11 0-2 .89-2 2v10a2 2 0 0 0 2 2H0v2h24v-2z'],
+    deporte: ['#3FA34D', 'M20.57 14.86 22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z'],
+    inversiones: ['#13907E', 'm16 11.78 4.24-7.33 1.73 1-5.23 9.05-6.51-3.75L5.46 19H22v2H2V3h2v14.54L9.5 8z'],
+    tarjeta: ['#5C6BC0', 'M20 8H4V6h16m0 12H4v-6h16m0-8H4c-1.11 0-2 .89-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2'],
+    belleza: ['#E0559A', 'm19 3-6 6 2 2 7-7V3m-10 9.5a.5.5 0 0 1-.5-.5.5.5 0 0 1 .5-.5.5.5 0 0 1 .5.5.5.5 0 0 1-.5.5M6 20a2 2 0 0 1-2-2 2 2 0 0 1 2-2 2 2 0 0 1 2 2 2 2 0 0 1-2 2M6 8a2 2 0 0 1-2-2 2 2 0 0 1 2-2 2 2 0 0 1 2 2 2 2 0 0 1-2 2m3.64-.36c.23-.5.36-1.05.36-1.64a4 4 0 0 0-4-4 4 4 0 0 0-4 4 4 4 0 0 0 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1z'],
+    celular: ['#4A7DD8', 'M17 19H7V5h10m0-4H7c-1.11 0-2 .89-2 2v18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2'],
+    otros: ['#9A7B5B', 'M21 16.5c0 .38-.21.71-.53.88l-7.9 4.44c-.16.12-.36.18-.57.18s-.41-.06-.57-.18l-7.9-4.44A.99.99 0 0 1 3 16.5v-9c0-.38.21-.71.53-.88l7.9-4.44c.16-.12.36-.18.57-.18s.41.06.57.18l7.9 4.44c.32.17.53.5.53.88zM12 4.15l-1.89 1.07L16 8.61l1.96-1.11zM6.04 7.5 12 10.85l1.96-1.1-5.88-3.4zM5 15.91l6 3.38v-6.71L5 9.21zm14 0v-6.7l-6 3.37v6.71z'],
+    etiqueta: ['#7E8C9A', 'm21.41 11.58-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 .59 1.42l9 9A2 2 0 0 0 13 22a2 2 0 0 0 1.41-.59l7-7A2 2 0 0 0 22 13a2 2 0 0 0-.59-1.42M13 20l-9-9V4h7l9 9M6.5 5A1.5 1.5 0 1 1 5 6.5 1.5 1.5 0 0 1 6.5 5'],
+  };
   // Un dibujito para cada categoría, según su nombre
-  const EMOJI_CATS = [
-    [/super|almacen|feria|kiosco|mercado|compras/, '🛒'], [/comida|restoran|resto|delivery|pedido|cafe|bar\b|almuerzo|cena/, '🍔'],
-    [/servicio|luz|ute\b|agua|ose\b|internet|antel|telefon|celular|factura/, '💡'], [/transporte|omnibus|bus\b|taxi|uber|nafta|combustible|auto\b|estacionamiento|peaje/, '🚌'],
-    [/hogar|casa|alquiler|expensa|gastos comunes|limpieza|garrafa/, '🏠'], [/ocio|salida|entreten|cine|juego|streaming|suscrip|netflix|spotify/, '🎬'],
-    [/salud|farmacia|medic|mutualista|doctor|dentista|remedio/, '💊'], [/educa|estudio|facultad|curso|libro|liceo|escuela/, '📚'],
-    [/ropa|vestimenta|calzado|indumentaria/, '👕'], [/mascota|perro|gato|veterin/, '🐾'], [/regalo|cumple/, '🎁'], [/viaje|vacacion|hotel|pasaje/, '✈️'],
-    [/impuesto|tribut|patente|dgi|bps|irpf/, '🧾'], [/tecno|electron|computa/, '💻'], [/deporte|gimnasio|gym|club/, '⚽'],
-    [/sueldo|salario|aguinaldo|trabajo|honorario|freelance/, '💼'], [/inversi|ahorro|interes|dividend|plazo fijo/, '📈'],
-    [/tarjeta|banco|comision/, '💳'], [/belleza|peluquer|cuidado personal/, '💇'], [/^otr/, '📦'],
+  const CLAVES_CAT = [
+    [/sueldo|salario|aguinaldo|trabajo|honorario|freelance/, 'sueldo'], [/ingreso|cobro|venta/, 'ingreso'],
+    [/super|almacen|feria|kiosco|mercado|compras/, 'super'], [/comida|restoran|resto|delivery|pedido|cafe|bar\b|almuerzo|cena/, 'comida'],
+    [/servicio|luz|ute\b|agua|ose\b|internet|antel|telefon|factura/, 'servicios'], [/celular/, 'celular'],
+    [/nafta|combustible|gasoil/, 'nafta'], [/auto\b|coche|estacionamiento|peaje|taller/, 'auto'], [/transporte|omnibus|bus\b|taxi|uber/, 'transporte'],
+    [/hogar|casa|alquiler|expensa|gastos comunes|limpieza|garrafa/, 'hogar'], [/ocio|salida|entreten|cine|juego|streaming|suscrip|netflix|spotify/, 'ocio'],
+    [/salud|farmacia|medic|mutualista|doctor|dentista|remedio/, 'salud'], [/educa|estudio|facultad|curso|libro|liceo|escuela/, 'educacion'],
+    [/ropa|vestimenta|calzado|indumentaria/, 'ropa'], [/mascota|perro|gato|veterin/, 'mascotas'], [/regalo|cumple/, 'regalos'],
+    [/viaje|vacacion|hotel|pasaje/, 'viajes'], [/impuesto|tribut|patente|dgi|bps|irpf/, 'impuestos'], [/tecno|electron|computa/, 'tecnologia'],
+    [/deporte|gimnasio|gym|club/, 'deporte'], [/inversi|ahorro|interes|dividend|plazo fijo/, 'inversiones'], [/tarjeta|banco|comision/, 'tarjeta'],
+    [/belleza|peluquer|cuidado personal/, 'belleza'], [/^otr/, 'otros'],
   ];
-  function emojiCat(nombre) {
-    if (!nombre) return '';
-    const n = String(nombre).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    for (const [re, e] of EMOJI_CATS) if (re.test(n)) return e;
-    return '🏷️';
+  function dibujoCat(nombre) {
+    const n = String(nombre || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    for (const [re, clave] of CLAVES_CAT) if (re.test(n)) return DIBUJOS_CAT[clave];
+    return DIBUJOS_CAT.etiqueta;
   }
-  const iconoCat = (nombre, tam = '') => (nombre ? `<span class="emoji-cat${tam ? ' ' + tam : ''}" aria-hidden="true">${emojiCat(nombre)}</span>` : '');
+  // El dibujito suelto (al lado de un nombre) o dentro de su círculo de color
+  function svgCat(nombre, tam = 18) {
+    const [color, d] = dibujoCat(nombre);
+    return `<svg aria-hidden="true" width="${tam}" height="${tam}" viewBox="0 0 24 24" fill="${color}"><path d="${d}"/></svg>`;
+  }
+  const iconoCat = (nombre, tam = '') => {
+    if (!nombre) return '';
+    const color = dibujoCat(nombre)[0];
+    return tam === 'grande'
+      ? `<span class="circulo-cat" style="--c:${color}" aria-hidden="true">${svgCat(nombre, 21)}</span>`
+      : `<span class="dibujo-cat" aria-hidden="true">${svgCat(nombre, 17)}</span>`;
+  };
+  const circuloCat = (nombre, titulo = '') => `<span class="icono-circulo circulo-cat" style="--c:${dibujoCat(nombre)[0]}"${titulo ? ` title="${esc(titulo)}"` : ''}>${svgCat(nombre, 20)}</span>`;
   // El círculo de cada movimiento: el dibujito de su categoría (o cómo se cargó, si no tiene)
   const circuloMov = (m, origen) => (m.categoria_nombre && m.tipo !== 'transferencia'
-    ? `<span class="icono-circulo emoji" title="${esc(origen.texto)}">${emojiCat(m.categoria_nombre)}</span>`
+    ? circuloCat(m.categoria_nombre, origen.texto)
     : `<span class="icono-circulo">${svg(origen.icono, 18)}</span>`);
 
   function celdaCategoria(m) {
@@ -768,7 +811,9 @@
       inversiones: (cap) => tarjetaMisInversiones(inv, cap),
     };
     const guardados = editando ? E.borradorResumen.cuadros : cuadrosGuardados();
-    const visibles = guardados ? guardados.filter((c) => c.visible && RECUADROS[c.id]).sort(porLugar).map((c) => c.id) : ORDEN_RESUMEN;
+    const celular = !editando && esCelular();
+    const visibles = celular ? cuadrosCelular().filter((c) => c.visible).map((c) => c.id)
+      : guardados ? guardados.filter((c) => c.visible && RECUADROS[c.id]).sort(porLugar).map((c) => c.id) : ORDEN_RESUMEN;
     const ocultos = guardados ? guardados.filter((c) => !c.visible && RECUADROS[c.id]).map((c) => c.id) : [];
     const acciones = editando
       ? `<span class="texto-sec edicion-ayuda">Arrastrá un recuadro para moverlo. Estirá un borde o una esquina para agrandarlo o achicarlo: los demás se acomodan solos.</span>
@@ -803,7 +848,7 @@
       </div>
       ${editando ? `<p class="oculto-visual" id="rejilla-instrucciones">Con el teclado: las flechas lo mueven; Mayúscula y las flechas le cambian el tamaño.</p>
         <div class="oculto-visual" id="rejilla-aviso" aria-live="polite"></div>` : ''}`;
-    montarTablero(editando, visibles.length > 0);
+    if (celular) { if (E.tablero) { E.tablero.destruir(); E.tablero = null; } } else montarTablero(editando, visibles.length > 0);
   }
 
   // --------------------------------------------------- Resumen: los recuadros
@@ -829,6 +874,53 @@
     { items: [['ultimos', 45], ['inversiones', 15]], peso: 1.25 },
   ];
   const porLugar = (a, b) => a.y - b.y || a.x - b.x;
+  // En el celular los recuadros van uno abajo del otro: solo se elige el orden y cuáles se ven.
+  const esCelular = () => window.matchMedia('(max-width: 760px)').matches;
+  const RESUMEN_CELULAR = [['kpi-neto', true], ['kpi-gastado', true], ['kpi-ingresos', true], ['ultimos', true], ['vencimientos', true],
+    ['categorias', true], ['grafica', true], ['kpi-inversiones', false], ['kpi-vencimiento', false], ['inversiones', false]];
+  function cuadrosCelular() {
+    const guardado = configActiva().resumenCelular;
+    if (!Array.isArray(guardado)) return RESUMEN_CELULAR.map(([id, visible]) => ({ id, visible }));
+    const lista = guardado.filter((c) => RECUADROS[c.id]).map((c) => ({ id: c.id, visible: !!c.visible }));
+    RESUMEN_CELULAR.forEach(([id]) => { if (!lista.some((c) => c.id === id)) lista.push({ id, visible: false }); });
+    return lista;
+  }
+  function abrirPersonalizarCelular() {
+    const fila = (c) => `<li class="pc-fila" data-id="${c.id}">
+        <label class="pc-ver"><input type="checkbox" ${c.visible ? 'checked' : ''} aria-label="Mostrar ${esc(nombreRecuadro(c.id))}"><span>${esc(nombreRecuadro(c.id))}</span></label>
+        <button type="button" class="boton-icono" data-mover="-1" aria-label="Subir ${esc(nombreRecuadro(c.id))}">${svg('flecha-arriba', 18)}</button>
+        <button type="button" class="boton-icono" data-mover="1" aria-label="Bajar ${esc(nombreRecuadro(c.id))}">${svg('flecha-abajo', 18)}</button></li>`;
+    const lista = (cuadros) => cuadros.map(fila).join('');
+    abrirModal({
+      titulo: 'Personalizar el Resumen', clase: 'chico hoja-personalizar',
+      cuerpo: `<ul class="pc-lista">${lista(cuadrosCelular())}</ul>`,
+      pie: `<button type="button" class="boton texto" data-pc-original>Volver al original</button><span class="espacio"></span>
+        <button type="submit" class="boton">${svg('check', 18, 2.2)}Listo</button>`,
+      alAbrir: (form) => {
+        const ul = form.querySelector('.pc-lista');
+        form.addEventListener('click', (ev) => {
+          const mover = ev.target.closest('[data-mover]');
+          if (mover) {
+            const li = mover.closest('.pc-fila');
+            if (mover.dataset.mover === '-1' && li.previousElementSibling) li.parentNode.insertBefore(li, li.previousElementSibling);
+            else if (mover.dataset.mover === '1' && li.nextElementSibling) li.parentNode.insertBefore(li.nextElementSibling, li);
+            mover.focus();
+            return;
+          }
+          if (ev.target.closest('[data-pc-original]')) ul.innerHTML = lista(RESUMEN_CELULAR.map(([id, visible]) => ({ id, visible })));
+        });
+      },
+      alGuardar: async (form) => {
+        const cuadros = [...form.querySelectorAll('.pc-fila')].map((li) => ({ id: li.dataset.id, visible: li.querySelector('input').checked }));
+        const perfil = perfilActivo();
+        if (perfil) perfil.config.resumenCelular = cuadros;
+        cerrarModal(true);
+        render();
+        await guardarApariencia(true);
+        toast('Listo: el Resumen quedó como lo armaste');
+      },
+    });
+  }
   function nombreRecuadro(id) { return RECUADROS[id] ? RECUADROS[id].nombre() : id; }
   function cuadrosGuardados() {
     const res = configActiva().resumen;
@@ -1942,7 +2034,7 @@
       else estado = '';
       const medio = f.medio_nombre ? ` · ${esc(nombreMedio({ nombre: f.medio_nombre, ultimos4: f.medio_ultimos4 }))}` : '';
       return `<div class="fijo-fila${f.activo ? '' : ' pausado'}">
-        <span class="icono-circulo emoji">${emojiCat(f.categoria_nombre || 'Sueldo')}</span>
+        ${circuloCat(f.categoria_nombre || 'Sueldo')}
         <div class="texto"><span class="titulo">${esc(f.descripcion)}</span>
           <span class="regla">${esc(f.texto_regla)}${medio}${f.monto_variable ? ' · monto variable' : ''}</span>
           <span>${estado}</span></div>
@@ -3225,6 +3317,7 @@
     },
     // modo Personalizar del Resumen
     'resumen-personalizar': () => {
+      if (esCelular()) { abrirPersonalizarCelular(); return; }
       E.editandoResumen = true;
       E.borradorResumen = clonar(configActiva().resumen || resumenInicial());
       if (rutaActual() !== 'resumen') { location.hash = '#/resumen'; return; }
