@@ -3852,6 +3852,7 @@
     } catch (e) { /* se reintenta luego */ }
   }
   setTimeout(chequearNovedades, 2500);
+  window.addEventListener('mf-novedades', () => { clearTimeout(E.novedadesPend); E.novedadesPend = setTimeout(chequearNovedades, 300); });
   setTimeout(chequearNovedades, 15000);
   setTimeout(chequearNovedades, 35000);
   setInterval(chequearNovedades, 60000);

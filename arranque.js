@@ -4,7 +4,7 @@
   'use strict';
   const URL_NUBE = 'https://qifxbfdpnxekqnucubql.supabase.co';
   const CLAVE = 'sb_publishable_jap8e4aV_PsGBoQPlUjCOQ_ZJIR8PUX';   // pública por diseño
-  const VERSION = '2.0.9';
+  const VERSION = '2.1.0';
   const CLAVE_SESION = 'mf-sesion';
 
   // --------------------------------------------------------------- sesión
@@ -142,11 +142,13 @@
     enviar({ tipo: 'olvidar' }).finally(() => location.reload());
   }
 
-  const tarea = (nombre) => enviar({ tipo: 'tarea', nombre }).catch(() => '');
+  // Cada tarea, al terminar, avisa a la pantalla para que se actualice sola si llegó algo nuevo
+  const tarea = (nombre) => enviar({ tipo: 'tarea', nombre }).catch(() => '')
+    .then((r) => { window.dispatchEvent(new Event('mf-novedades')); return r; });
   function tareasDeFondo() {
     tarea('historial').then(() => tarea('fijos')).then(() => tarea('whatsapp')).then(() => tarea('cotizaciones'));
     setInterval(() => { if (!document.hidden) tarea('traer'); }, 20000);
-    setInterval(() => { if (!document.hidden) tarea('whatsapp'); }, 120000);
+    setInterval(() => { if (!document.hidden) tarea('whatsapp'); }, 15000);
     setInterval(() => { if (!document.hidden) tarea('cotizaciones'); }, 30 * 60000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) { tarea('traer'); tarea('whatsapp'); }
