@@ -661,7 +661,7 @@
   // El dibujito suelto (al lado de un nombre) o dentro de su círculo de color
   function svgCat(nombre, tam = 18) {
     const [color, d] = dibujoCat(nombre);
-    return `<svg aria-hidden="true" width="${tam}" height="${tam}" viewBox="0 0 24 24" fill="${color}"><path d="${d}"/></svg>`;
+    return `<svg class="svg-cat" aria-hidden="true" width="${tam}" height="${tam}" viewBox="0 0 24 24" fill="${color}" style="--c:${color}"><path d="${d}"/></svg>`;
   }
   const iconoCat = (nombre, tam = '') => {
     if (!nombre) return '';
@@ -1303,7 +1303,7 @@
           <td class="sec">${esc(origen.texto)}</td>
           <td>${celdaCategoria(m)}</td>
           <td class="sec nw">${esc(medioDeMov(m) || '—')}</td>
-          <td class="sec nw">${esc(m.hora || '—')}</td>
+          <td class="sec nw">${esc(m.hora || '')}</td>
           ${cajaMonto(m)}</tr>`;
       }).join('');
       return cabeza + cuerpo;
@@ -1989,18 +1989,17 @@
         extra = `<div class="pila-chica"><span class="seccion-titulo">Tarjeta de crédito</span><dl class="datos-medio">${extra}</dl></div>`;
       }
       const cantidad = m.cantidad ? `<button type="button" class="enlace" data-accion="ver-movs-medio" data-id="${m.id}">${m.cantidad} movimiento${m.cantidad === 1 ? '' : 's'} ${esc(periodoTexto)}</button>` : '';
-      return `<section class="tarjeta tarjeta-medio con-ayuda${m.activo ? '' : ' inactivo'}" aria-label="${esc(nombreMedio(m))}">
+      return `<section class="tarjeta tarjeta-medio${m.activo ? '' : ' inactivo'}" aria-label="${esc(nombreMedio(m))}">
         <div class="cabeza"><span class="icono-circulo">${svg(ICONO_MEDIO[m.tipo] || 'tarjeta', 19)}</span>
           <div class="pila-chica" style="gap:2px;flex:1;min-width:0"><span class="nombre">${esc(m.nombre)}${m.ultimos4 ? ` <span class="texto-apagado" style="font-size:calc(15px * var(--letra))">••${esc(m.ultimos4)}</span>` : ''}</span></div>
           <span class="chip gris">${esc(TIPOS_MEDIO[m.tipo] || m.tipo)}</span></div>
         ${bloqueFlujo(m.flujo, `Sin movimientos ${periodoTexto}`)}
         ${cantidad}
         ${extra}
-        <div class="pie">${m.activo
+        <div class="pie">${ayuda(m.tipo === 'credito' ? 'medio-credito' : 'medio')}${m.activo
           ? `<button type="button" class="boton sec chico" data-accion="editar-medio" data-id="${m.id}">${svg('lapiz', 17)}Editar</button>
              <button type="button" class="boton peligro chico" data-accion="borrar-medio" data-id="${m.id}">Quitar</button>`
           : `<button type="button" class="boton sec chico" data-accion="mostrar-medio" data-id="${m.id}">Volver a mostrar</button>`}</div>
-        ${ayuda(m.tipo === 'credito' ? 'medio-credito' : 'medio')}
       </section>`;
     };
     const sinMedio = d.sin_medio && d.sin_medio.cantidad ? `<section class="tarjeta tarjeta-medio sin-medio con-ayuda" aria-label="Sin medio de pago">${ayuda('sin-medio')}
@@ -3614,6 +3613,24 @@
       catch (e) { toast(e.message, true); }
     },
   };
+
+  // Celular: el botón flotante se esconde mientras bajás por la lista (para no tapar montos ni horas) y vuelve al subir o al llegar al final
+  (() => {
+    const celu = window.matchMedia('(max-width: 760px)');
+    const raiz = document.documentElement;
+    let ultimo = 0;
+    document.addEventListener('scroll', (ev) => {
+      if (!celu.matches) return;
+      const el = ev.target === document ? document.scrollingElement : ev.target;
+      if (!el || el.scrollHeight <= el.clientHeight + 4 || el.closest?.('.chips-filtro, .menu, dialog, .hoja')) return;
+      const y = el.scrollTop;
+      const alFinal = y + el.clientHeight >= el.scrollHeight - 8;
+      if (y <= 60 || alFinal || y < ultimo - 6) raiz.classList.remove('fab-oculto');
+      else if (y > ultimo + 6) raiz.classList.add('fab-oculto');
+      if (Math.abs(y - ultimo) > 6) ultimo = y;
+    }, { capture: true, passive: true });
+    window.addEventListener('hashchange', () => { raiz.classList.remove('fab-oculto'); ultimo = 0; });
+  })();
 
   const popAyuda = document.createElement('div');
   popAyuda.id = 'ayuda-pop';
