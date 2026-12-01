@@ -1098,7 +1098,9 @@
     const etiquetas = datos.map((d, i) => {
       const nombreCorto = porAnio ? d.clave : mayus(MESES_C[Number(d.clave.slice(5)) - 1]);
       const texto = nombreCorto + (d.clave === claveHoy ? '<span class="en-curso-txt"> · en curso</span>' : '');
-      return `<span class="${esActual(d, i) ? 'actual' : ''}">${texto}</span>`;
+      // En el celular, con muchas columnas, alcanza con la inicial del mes (o los dos últimos números del año)
+      const letra = porAnio ? `'${d.clave.slice(2)}` : nombreCorto.slice(0, 1);
+      return `<span class="${esActual(d, i) ? 'actual' : ''}"><span class="et-largo">${texto}</span><span class="et-corto">${esc(letra)}</span></span>`;
     }).join('');
     return `${cabeza}<div class="grafico-barras ig${denso ? ' denso' : ''}" role="img" aria-label="${esc(`Ingresos y gastos por ${porAnio ? 'año' : 'mes'}. ` + resumenTexto)}">${lineaPres}${columnas}</div>
       <div class="etiquetas-meses${denso ? ' denso' : ''}" aria-hidden="true">${etiquetas}</div>`;

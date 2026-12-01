@@ -300,6 +300,7 @@ svg { flex: none; }
 .etiquetas-meses { display: flex; gap: calc(28px * var(--dens)); padding: 0 calc(12px * var(--dens)); font-size: calc(14px * var(--letra)); color: var(--apagado); }
 .etiquetas-meses span { flex: 1 1 0; text-align: center; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .etiquetas-meses .actual { color: var(--tinta); font-weight: 600; }
+.etiquetas-meses .et-corto { display: none; }
 
 .lista-categorias { min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(96px, 138px) minmax(0, 1fr) auto; column-gap: calc(16px * var(--dens)); row-gap: calc(14px * var(--dens)); align-content: start; align-items: center; font-size: calc(15px * var(--letra)); }
 .lista-categorias .nombre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -951,6 +952,12 @@ html[data-gesto-recuadro="sw"] * { cursor: nesw-resize !important; }
   .principal:has(.encabezado [data-accion="nuevo-mov"]) .vacio [data-accion="nuevo-mov"],
   .principal:has(.encabezado [data-accion="nueva-inv"]) .vacio [data-accion="nueva-inv"] { display: none !important; }
   .tarjeta-medio { gap: 12px; }
+  /* Gráfica de muchas columnas (Año, Varios años): entra en el ancho del celular */
+  .lienzo > .recuadro.grid, .recuadro.grid, .tarjeta.grid { grid-template-columns: minmax(0, 1fr); }
+  .grafico-barras.ig.denso, .etiquetas-meses.denso { gap: 5px; padding: 0 4px; }
+  .etiquetas-meses.denso .et-largo { display: none; }
+  .etiquetas-meses.denso .et-corto { display: inline; }
+  .etiquetas-meses.denso > span { overflow: visible; text-overflow: clip; }
 
   /* Indicadores: de a dos, compactos */
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
