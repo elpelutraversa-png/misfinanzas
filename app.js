@@ -205,7 +205,7 @@
       'k-neto': ['Neto', `Lo que cobraste menos lo que gastaste ${per}. En verde si te sobró plata y en rojo si gastaste de más. No es el saldo de tu cuenta: es solo lo que entró y salió en ese tiempo.`],
       'k-inversiones': ['Inversiones', 'Cuánto valen hoy todas tus inversiones juntas, en dólares, con la última cotización que bajó la app. Abajo ves cuánto subieron o bajaron.'],
       'k-vencimiento': ['Próximo vencimiento', 'La fecha importante más cercana: que vence un plazo fijo u otra inversión, que cierra o hay que pagar una tarjeta de crédito, o que cobrás un ingreso fijo.'],
-      'c-grafica': ['Ingresos y gastos', `Cada barra es un ${porAnio ? 'año' : 'mes'}. La parte azul (o del color que elegiste) es lo que gastaste; arriba va la diferencia: verde si te sobró, roja si gastaste de más. El número de arriba es esa diferencia. Pasá el mouse por una barra para ver cuánto cobraste y cuánto gastaste.`],
+      'c-grafica': ['Ingresos y gastos', `Cada barra es un ${porAnio ? 'año' : 'mes'}. La parte azul (o del color que elegiste) es lo que gastaste; arriba va la diferencia: verde si te sobró, roja si gastaste de más. El número de arriba es esa diferencia. Pasá el mouse por una barra para ver cuánto cobraste y cuánto gastaste. Muestra los últimos 6 meses (o el período que elegiste), en la moneda elegida arriba.`],
       'c-categorias': ['En qué gastaste', `Tus gastos ${per} agrupados por categoría, de mayor a menor, con la parte del total que se llevó cada una.`],
       'c-vencimientos': ['Próximos vencimientos', 'Las próximas fechas a tener en cuenta: vencimientos de inversiones, cierres y pagos de tarjetas de crédito y cobros de ingresos fijos. El calendario completo está en Vencimientos.'],
       'c-ultimos': ['Últimos movimientos', `Los movimientos más recientes ${per}. El recuadro del monto dice qué es: verde un ingreso, rojo un gasto y gris un pase entre tus cuentas. Tocá uno para verlo completo.`],
@@ -943,8 +943,7 @@
         <span><i class="gas" aria-hidden="true"></i>Gastos</span>
         <span><i class="aho" aria-hidden="true"></i>Te sobró</span><span><i class="def" aria-hidden="true"></i>Gastaste de más</span>${leyendaPres}</div>`;
     const cabeza = `<div class="tarjeta-cabeza" style="margin-bottom:6px"><div class="tarjeta-titulos"><h2 id="t-meses">Ingresos y gastos por ${porAnio ? 'año' : 'mes'}</h2>
-      <span class="sub">${esc(subtitulo)}, en ${mon === 'USD' ? 'dólares' : 'pesos'}</span>${maximo > 0 ? leyenda : ''}</div>
-      <a class="enlace" href="#/movimientos">Ver movimientos</a></div>`;
+      ${maximo > 0 ? leyenda : ''}</div></div>`;
     if (maximo <= 0) {
       return cabeza + vacio('tendencia', 'Todavía no hay movimientos', 'Cuando registres tus ingresos y gastos, acá vas a ver mes a mes si te sobra o te falta.',
         '<button type="button" class="boton" data-accion="nuevo-mov">' + svg('mas', 19, 2.2) + 'Registrar gasto</button>') + '<span></span>';
@@ -993,7 +992,7 @@
   function tarjetaCategorias(r, cv, mon, cap = Infinity) {
     const [, nm] = E.mes.split('-').map(Number);
     const cabeza = `<div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="t-cat">En qué gastaste</h2>
-      <span class="sub">${esc(E.vista === 'mes' ? mayus(MESES[nm - 1]) : tituloPeriodo())} · total ${esc(dinero(cv(r.gastos), mon, { redondo: true }))}</span></div>
+</div>
       <a class="enlace" href="#/presupuesto">Presupuesto</a></div>`;
     let cats = (r.categorias || []).map((c) => ({ nombre: c.nombre, total: cv(c.total) || 0 }));
     if (!cats.length) return cabeza + vacio('torta', E.vista === 'mes' ? 'Sin gastos este mes' : 'Sin gastos en este período', 'Acá vas a ver en qué categorías se te va la plata.');
@@ -1058,7 +1057,7 @@
       <div class="texto"><span>${esc(i.nombre)}</span><span>${esc(dinero(i.valor_actual, i.moneda_valor))}</span></div>
       ${delta(i.rend_pct, porcentaje(Math.abs(i.rend_pct), false))}</div>`).join('');
     return `${cabeza}<div class="pila-chica"><div class="dist-barra" aria-hidden="true">${barra}</div>
-      <span class="texto-sec" style="font-size:calc(14px * var(--letra))">Total ${esc(dinero(inv.totales.valor_usd, 'USD', { redondo: true }))} · ganancia ${esc(dinero(inv.totales.ganancia_usd, 'USD', { signo: true, redondo: true }))} (${esc(porcentaje(inv.totales.rend_pct, true))})</span></div>
+      </div>
       <div class="lista-inv">${filas}</div>`;
   }
 
@@ -1551,7 +1550,7 @@
   // ---------------------------------------------- evolución de las inversiones
   function tarjetaEvolucion(d, cv, mon) {
     return `<div class="tarjeta-cabeza" style="align-items:center"><div class="tarjeta-titulos"><h2 id="t-evo">Evolución de tus inversiones</h2>
-        <span class="sub">Lo que valen día a día, en ${mon === 'USD' ? 'dólares' : 'pesos'}, con las cotizaciones de cada día</span></div>
+</div>
         ${selectorRango('data-rango-inv', E.rangoInv, ['1M', '6M', 'AA', '1A', '5A', 'MAX'], 'Período de la evolución')}</div>
       <div id="evo-resumen"></div>
       <div class="evo-plot" id="evo-grafico">${cargandoGrafico('Armando la evolución con las cotizaciones de cada día…')}</div>`;
@@ -1659,12 +1658,11 @@
   }
 
   function tarjetaDistribucion(d, cv, mon) {
-    const cabeza = `<div class="tarjeta-titulos"><h2 id="t-dist" style="margin:0;font-size:calc(17px * var(--letra));font-weight:600">Dónde está tu dinero</h2><span class="texto-apagado">Por tipo de inversión, valor actual</span></div>`;
+    const cabeza = `<div class="tarjeta-titulos"><h2 id="t-dist" style="margin:0;font-size:calc(17px * var(--letra));font-weight:600">Dónde está tu dinero</h2></div>`;
     if (!d.distribucion.length) return cabeza + '<span></span>' + vacio('torta', 'Sin datos', 'Agregá inversiones para ver cómo se reparte tu dinero.') + '<span></span>';
     const barra = d.distribucion.map((g) => `<div title="${esc(g.grupo)} · ${esc(porcentaje(g.pct, false, 1))}" style="flex:0 0 calc(${g.pct}% - 2px);background:${g.color}"></div>`).join('');
     const leyenda = d.distribucion.map((g) => `<span class="swatch" style="background:${g.color}" aria-hidden="true"></span><span>${esc(g.grupo)}</span><span class="pct">${esc(porcentaje(g.pct, false, 1))}</span><span class="valor">${esc(dinero(cv(g.valor_usd), mon, { redondo: true }))}</span>`).join('');
-    return `${cabeza}<div class="dist-barra" style="height:18px" aria-hidden="true">${barra}</div><div class="leyenda">${leyenda}</div>
-      <span class="texto-apagado">Lo que está en pesos se convierte al dólar del día${d.tasa_usd ? ` (${esc(dinero(d.tasa_usd.valor, 'UYU'))})` : ''}.</span>`;
+    return `${cabeza}<div class="dist-barra" style="height:18px" aria-hidden="true">${barra}</div><div class="leyenda">${leyenda}</div>`;
   }
 
   function detalleInversion(i) {
@@ -1717,7 +1715,7 @@
   }
 
   function tarjetaAvisos(d) {
-    const cabeza = `<div class="tarjeta-titulos"><h2 id="t-av" style="margin:0;font-size:calc(17px * var(--letra));font-weight:600">Vencimientos y avisos</h2><span class="texto-apagado">Te aviso antes de que venza cada plazo</span></div>`;
+    const cabeza = `<div class="tarjeta-titulos"><h2 id="t-av" style="margin:0;font-size:calc(17px * var(--letra));font-weight:600">Vencimientos y avisos</h2></div>`;
     const pie = `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid var(--borde-suave);font-size:calc(14px * var(--letra));color:var(--sec)">
       <span>Aviso ${d.dias_aviso} día${d.dias_aviso === 1 ? '' : 's'} antes, en la pantalla de Resumen</span><a class="enlace" href="#/ajustes">Cambiar</a></div>`;
     if (!d.vencimientos.length) return cabeza + vacio('calendario', 'Sin vencimientos', 'Los plazos fijos, letras y bonos con fecha de vencimiento aparecen acá.') + pie;
@@ -1819,7 +1817,7 @@
     }
     principal.className = 'principal p-simple';
     principal.innerHTML = `<header class="encabezado">
-        <div class="encabezado-texto"><span class="encabezado-sub">Próximos 12 meses</span><h1>Vencimientos</h1></div>
+        <div class="encabezado-texto"><h1>Vencimientos</h1></div>
         <div class="acciones"><div class="chips-filtro" role="group" aria-label="Mostrar">${chip('todos', 'Todos')}${chip('inversion', 'Inversiones')}${chip('tarjeta', 'Tarjetas')}${chip('cobro', 'Cobros')}</div></div>
       </header>
       <section class="tarjeta desplazable con-ayuda" aria-label="Lista de vencimientos">${cuerpo}${ayuda('vencimientos')}</section>`;
@@ -1900,7 +1898,7 @@
       </section>` : '';
     principal.className = 'principal p-simple';
     principal.innerHTML = `<header class="encabezado">
-        <div class="encabezado-texto"><span class="encabezado-sub">Lo que entró y salió por cada cuenta, tarjeta o efectivo</span><h1>Medios de pago</h1></div>
+        <div class="encabezado-texto"><h1>Medios de pago</h1></div>
         <div class="acciones">
           ${selectorPeriodo()}
           <button type="button" class="boton" data-accion="nuevo-medio">${svg('mas', 19, 2.2)}Agregar medio de pago</button>
@@ -1938,7 +1936,7 @@
       : vacio('repetir', 'Sin ingresos fijos', '¿Cobrás un sueldo u otro ingreso todos los meses? Configuralo una vez y se carga solo el día que cobrás.',
         `<button type="button" class="boton" data-accion="nuevo-fijo">${svg('mas', 19, 2.2)}Agregar ingreso fijo</button>`);
     return `<section class="tarjeta pila con-ayuda" aria-labelledby="t-fijos">${ayuda('pres-fijos')}
-        <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="t-fijos">Ingresos fijos</h2><span class="sub">Se cargan solos el día que cobrás (con feriados de Uruguay)</span></div>
+        <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="t-fijos">Ingresos fijos</h2></div>
           ${lista.length ? `<button type="button" class="boton sec chico" data-accion="nuevo-fijo">${svg('mas', 17, 2.2)}Agregar</button>` : ''}</div>
         ${cuerpo}
       </section>`;
@@ -2279,7 +2277,7 @@
     return `<section class="tarjeta pila apariencia" id="seccion-apariencia" aria-labelledby="a-apar">
         <div class="tarjeta-cabeza">
           <div class="tarjeta-titulos"><h2 id="a-apar">Apariencia</h2>
-            <span class="sub">Los cambios se ven al instante y se guardan solos · <span data-estado-apariencia>Todo guardado</span></span></div>
+            <span class="sub"><span data-estado-apariencia>Todo guardado</span></span></div>
           <div class="perfiles-fila">
             <label class="campo"><span>Configuración en uso</span><select data-cambio="ap-perfil">${opcionesPerfil}</select></label>
             <button type="button" class="boton sec" data-accion="ap-perfil-nuevo">${svg('mas', 18, 2.2)}Guardar como nueva…</button>
@@ -2399,7 +2397,7 @@
           <span class="texto-apagado">Para recuperar los datos: cerrá la app, copiá <strong>finanzas-respaldo.db</strong> a la carpeta <strong>datos</strong> y renombralo a <strong>finanzas.db</strong>.</span>
         </section>
         <section class="tarjeta pila" aria-labelledby="a-cot">
-          <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-cot">Cotizaciones</h2><span class="sub">Se actualizan solas al abrir la app y cada 30 minutos</span></div>
+          <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-cot">Cotizaciones</h2></div>
             <span style="display:flex;gap:8px;align-items:center"><a class="boton texto chico" href="#/cotizaciones">${svg('tendencia', 17)}Ver gráficas</a>
             <button type="button" class="boton sec chico" data-accion="actualizar-cot">${svg('refrescar', 17)}Actualizar ahora</button></span></div>
           <div class="tabla-caja"><table class="tabla borde-0"><thead><tr><th scope="col">Dato</th><th scope="col" class="der">Valor</th><th scope="col">Fuente</th><th scope="col">Del día</th><th scope="col">Descargado</th></tr></thead><tbody>${filas}</tbody></table></div>

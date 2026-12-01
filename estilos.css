@@ -951,9 +951,11 @@ html[data-gesto-recuadro="sw"] * { cursor: nesw-resize !important; }
   .kpi-valor { font-size: 21px !important; line-height: 1.25; }
   .kpi-pie { font-size: 12px; gap: 2px; line-height: 1.3; margin-top: 2px; }
   .kpi-pie > * { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .boton-ayuda { display: none !important; }
+  .kpi .boton-ayuda, .tira .boton-ayuda { display: none !important; }
   .kpi.con-ayuda { padding-bottom: 12px !important; }
   .tira.con-ayuda { padding-bottom: 0 !important; }
+  .con-ayuda:not(.kpi):not(.tira) { padding-bottom: 36px !important; }
+  .boton-ayuda { left: 12px; bottom: 8px; }
 
   /* Resumen: recuadros uno abajo del otro, los indicadores de a dos */
   .dos-mitades, .dos-columnas, .fila4 { grid-template-columns: minmax(0, 1fr) !important; }
@@ -1005,7 +1007,7 @@ html[data-gesto-recuadro="sw"] * { cursor: nesw-resize !important; }
   #mov-tabla tr.clic td:nth-child(3), #mov-tabla tr.clic td:nth-child(5), .tabla-ultimos td.col-cat, .tabla-ultimos td.col-fecha {
     grid-row: 2; grid-column: 1; font-size: 12.5px; color: var(--apagado); padding-left: 48px !important; }
   #mov-tabla tr.clic td:nth-child(5), .tabla-ultimos td.col-fecha { justify-self: end; align-self: center; padding-left: 0 !important; margin-right: 4px; }
-  #mov-tabla tr.clic td:nth-child(3) .chip, .tabla-ultimos td.col-cat .chip { font-size: 11.5px; padding: 1px 8px; }
+  #mov-tabla tr.clic td:nth-child(3) .cat-chip, .tabla-ultimos td.col-cat .cat-chip { font-size: 11.5px; padding: 1px 8px; }
   .detalle-celda { gap: 10px; }
   .detalle-celda .titulo { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 15px; line-height: 1.25; }
   .detalle-celda .titulo .chip { display: inline-block; margin-left: 4px; }
@@ -1099,7 +1101,39 @@ html[data-gesto-recuadro="sw"] * { cursor: nesw-resize !important; }
   .tira > div:nth-child(2) { border-radius: 18px 0 0 18px; }
   .tira > div:nth-child(3) { border-radius: 0 18px 18px 0; box-shadow: inset 1px 0 0 var(--linea); }
   .filtros-der { display: none; }
-  #mov-tabla tr.clic td:nth-child(3) .chip, .tabla-ultimos td.col-cat .chip { background: transparent !important; border: 0 !important; padding: 0 !important; color: var(--apagado) !important; }
+  #mov-tabla tr.clic td:nth-child(3) .cat-chip, .tabla-ultimos td.col-cat .cat-chip { background: transparent !important; border: 0 !important; padding: 0 !important; color: var(--apagado) !important; }
   .monto-caja { background: transparent !important; border: 0 !important; padding: 0 !important; font-size: 15.5px; font-weight: 600; }
   .monto-caja.ingreso { color: var(--chip-verde-texto) !important; }
+}
+
+/* ------------------------------------------------ celular: compacto y sin solapes */
+@media (max-width: 760px) {
+  :root { --letra: 1 !important; --dens: 1 !important; }   /* el tamaño de letra de la PC no se aplica al celular */
+  .principal { gap: 12px; }
+  .tarjeta { padding: 14px !important; }
+  .tarjeta-cabeza { margin-bottom: 6px !important; gap: 8px; }
+  .tarjeta-cabeza h2 { font-size: 16px; }
+  .principal > *, .tarjeta, .recuadro, .lista-vence, .lista-vence > * { min-width: 0; max-width: 100%; }
+
+  /* Fila de movimiento: nombre y categoría a la izquierda; monto y, debajo, la fecha a la derecha */
+  #mov-tabla tr.clic, .tabla-ultimos tbody tr { padding: 8px 12px; row-gap: 2px; column-gap: 12px; }
+  #mov-tabla tr.clic td.monto, .tabla-ultimos tbody td.monto { grid-row: 1; grid-column: 2; align-self: end; text-align: right; }
+  #mov-tabla tr.clic td:nth-child(3), .tabla-ultimos td.col-cat { grid-row: 2; grid-column: 1; padding-left: 44px !important; align-self: start; }
+  #mov-tabla tr.clic td:nth-child(5), .tabla-ultimos td.col-fecha { grid-row: 2; grid-column: 2; justify-self: end; align-self: start;
+    margin: 0; padding: 0 !important; font-size: 12px; color: var(--apagado); white-space: nowrap; }
+  #mov-tabla tr.clic td:nth-child(3) .cat-chip, .tabla-ultimos td.col-cat .cat-chip { font-size: 12.5px !important; font-weight: 400; }
+  #mov-tabla tr.clic td:nth-child(3) .cat-chip.ambar, .tabla-ultimos td.col-cat .cat-chip.ambar { color: var(--ambar-texto) !important; }
+  .detalle-celda { gap: 10px; align-items: center; }
+  .detalle-celda .titulo { font-size: 15px; -webkit-line-clamp: 1; }
+  .detalle-celda .sub { display: none; }
+  .icono-circulo { width: 34px; height: 34px; }
+  .icono-circulo svg { width: 17px; height: 17px; }
+  .monto-caja { font-size: 15px; }
+  #mov-tabla tr.dia th, #mov-tabla tr.dia td, #mov-tabla tr.mes-sep th, #mov-tabla tr.mes-sep td { padding: 6px 12px; font-size: 12.5px; }
+
+  /* Ajustes → Apariencia: colores uno abajo del otro */
+  .fila-color { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 6px; }
+  .muestras { flex-wrap: wrap; gap: 6px; }
+  #mov-tira > div { padding-bottom: 10px !important; }
+  #mov-tira > div:nth-child(4) { padding-bottom: 12px !important; }
 }
