@@ -57,6 +57,7 @@
   --rejilla: #ECEAE4;
   --linea-pres: #A9A69C;
   --trazo-pres: #8B8880;
+  --trazo-infl: #D9822B;
   --fila-hover: #FAF9F6;
   --gris-bloque: #F6F5F1;
   --marca-fondo: #16171A;
@@ -123,6 +124,7 @@
   --rejilla: #2B2A28;
   --linea-pres: #77756E;
   --trazo-pres: #8D8B84;
+  --trazo-infl: #E8A055;
   --fila-hover: #252422;
   --gris-bloque: #252422;
   --marca-fondo: #2E2D2A;
@@ -824,6 +826,11 @@ html[data-gesto-recuadro="sw"] * { cursor: nesw-resize !important; }
 .ga-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .ga-linea { fill: none; stroke: var(--ga-color); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .ga-linea2 { fill: none; stroke: var(--trazo-pres); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.ga-linea3 { fill: none; stroke: var(--trazo-infl); stroke-width: 2; stroke-dasharray: 1.5 4; stroke-linecap: round; }
+#kpi-real { display: block; }
+.trazo.punteado-infl { height: 0; background: none; border-top: 2.5px dotted var(--trazo-infl); }
+.ga-tip .ga-tip-3 { display: block; }
+.ga-tip .ga-tip-3::before { content: ""; display: inline-block; width: 14px; border-top: 2.5px dotted var(--trazo-infl); vertical-align: middle; margin-right: 6px; }
 .ga-rejilla { stroke: var(--rejilla); stroke-width: 1; }
 .ga-base { stroke: var(--eje); stroke-width: 1; }
 .ga-previo { stroke: var(--apagado); stroke-width: 1; stroke-dasharray: 2 4; }
