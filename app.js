@@ -3272,19 +3272,6 @@
   async function descargar(ruta, nombre) {
     try {
       const blob = await api('GET', ruta);
-      const api = window.pywebview && window.pywebview.api;
-      if (api && api.guardar_archivo) {                              // programa de Windows: "Guardar como"
-        const b64 = await new Promise((ok, mal) => {
-          const lector = new FileReader();
-          lector.onload = () => ok(String(lector.result).split(',')[1] || '');
-          lector.onerror = () => mal(lector.error);
-          lector.readAsDataURL(blob);
-        });
-        const r = await api.guardar_archivo(nombre, b64);
-        if (r && r.error) throw new Error(r.error);
-        if (r && r.ruta) toast('Archivo guardado');
-        return;
-      }
       if (window.MFAndroid && window.MFAndroid.guardarArchivo) {     // app de Android: va a Descargas
         const b64 = await new Promise((ok, mal) => {
           const lector = new FileReader();
@@ -3995,10 +3982,6 @@
           toast(`Por WhatsApp: ${w.mensaje}`);
         }
         avisarIngresosFijos(est);
-      }
-      if (est.actualizacion && est.actualizacion.version && E.actAvisada !== est.actualizacion.version) {
-        E.actAvisada = est.actualizacion.version;
-        toast(`Hay una versión nueva (${est.actualizacion.version}): se instala sola cuando cierres la app`);
       }
       if (marca !== E.marcaCot || cambioDia || nuevosDelMail) {
         if (cambioDia && E.mes === sumarMes(hoyIso().slice(0, 7), -1)) E.mes = mesActual();
