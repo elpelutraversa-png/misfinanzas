@@ -214,6 +214,7 @@
       'c-inversiones': ['Mis inversiones', 'Tus inversiones activas con lo que valen hoy y cuánto rindieron desde que las cargaste.'],
       'mov-tira': ['Totales de la lista', `Cuántos movimientos hay ${per}, cuánto suman los gastos y los ingresos, el balance (ingresos menos gastos) y cuántos llegaron del mail del banco y esperan que los revises. Si usás filtros o la búsqueda, los totales son de lo que queda a la vista.`],
       'mov-lista': ['Movimientos', `Todos tus movimientos ${per}, agrupados por día${vm ? '' : ' y por mes'}, con el balance de cada día al lado de la fecha. Tocá uno para ver el detalle a la derecha.`],
+      'avisos-android': ['Avisos de Prex y BROU', 'La app lee las notificaciones de Prex y del BROU y anota sola cada compra, pago o transferencia, aunque la app esté cerrada. Lo que no entiende queda Por revisar. Las promociones y los códigos se ignoran. Si el mismo movimiento llega también por el mail del banco, no se duplica. Si Android dice "ajuste restringido", entrá a la info de la app, tocá los tres puntos de arriba y "Permitir ajustes restringidos", y después volvé a dar el permiso.'],
       'mov-detalle': ['Detalle del movimiento', 'Todo sobre el movimiento elegido: cómo llegó (a mano, del mail del banco o como ingreso fijo), su categoría, medio de pago y fecha. Desde acá lo podés corregir, confirmar o borrar.'],
       'inv-total': ['Valor total', 'Lo que valen hoy todas tus inversiones activas juntas, con la última cotización de cada una.'],
       'inv-ganancia': ['Ganancia total', 'Cuánto ganaste o perdiste desde que hiciste cada inversión hasta hoy, en dinero y en porcentaje sobre lo que pusiste.'],
@@ -252,6 +253,7 @@
     whatsapp: { texto: 'Mensaje de WhatsApp', icono: 'chat' },
     audio: { texto: 'Audio de WhatsApp', icono: 'mic' },
     tarjeta: { texto: 'Desde la tarjeta', icono: 'tarjeta' },
+    aviso: { texto: 'Aviso del banco', icono: 'campana' },
   };
   const TIPOS_MOV = { gasto: 'Gasto', ingreso: 'Ingreso', transferencia: 'Entre mis cuentas' };
   const TIPOS_MEDIO = { credito: 'Crédito', debito: 'Débito', efectivo: 'Efectivo', transferencia: 'Cuenta' };
@@ -828,7 +830,7 @@
       ? `<div class="ocultos-barra" role="group" aria-label="Recuadros ocultos"><span class="texto-sec">Ocultos (tocá uno para volver a mostrarlo):</span>
           ${ocultos.map((id) => `<button type="button" class="boton chico sec" data-accion="mostrar-recuadro" data-id="${id}">${svg('ojo', 17)}${esc(nombreRecuadro(id))}</button>`).join('')}</div>`
       : '';
-    const arriba = alertas.length && !editando ? htmlAvisos(alertas) : barraOcultos;
+    const arriba = (avisoAndroid() && !editando ? avisoAndroid() : '') + (alertas.length && !editando ? htmlAvisos(alertas) : barraOcultos);
     const vacioRecuadros = `<div class="tarjeta rejilla-vacia">${vacio('ajustar', 'Ocultaste todos los recuadros',
       editando ? 'Tocá uno de los ocultos, arriba, para volver a mostrarlo.' : 'Tocá Personalizar para volver a mostrarlos.',
       editando ? '' : '<button type="button" class="boton" data-accion="resumen-personalizar">Personalizar</button>')}</div>`;
@@ -1026,6 +1028,39 @@
   }
   function repintarEdicion() { E.reusarResumen = true; return render(); }
 
+  // App de Android: pedir el permiso para leer las notificaciones de Prex y del BROU
+  function estadoAndroid() {
+    const A = window.MFAndroid;
+    if (!A || !A.estadoAvisos) return null;
+    try { return JSON.parse(A.estadoAvisos()); } catch (e) { return null; }
+  }
+  function avisoAndroid() {
+    const e = estadoAndroid();
+    let cerrado = false;
+    try { cerrado = localStorage.getItem('mf-aviso-android') === '1'; } catch (x) { /* nada */ }
+    if (!e || e.permiso || cerrado) return '';
+    return `<div class="aviso" role="status">${svg('campana', 22)}<div class="aviso-cuerpo"><div class="aviso-linea">
+        <span><strong>Prex y BROU:</strong> dale permiso a la app para que anote sola sus movimientos.</span>
+        <button type="button" class="enlace" data-accion="avisos-permiso">Dar permiso</button></div></div>
+      <button type="button" class="boton-icono" data-accion="cerrar-aviso-android" aria-label="Ocultar aviso">${svg('x', 18, 2)}</button></div>`;
+  }
+  function seccionAvisosAndroid() {
+    const e = estadoAndroid();
+    if (!e) return '';
+    const chip = e.permiso ? (e.registrado ? '<span class="chip verde">Activo</span>' : '<span class="chip ambar">Conectando…</span>')
+      : '<span class="chip ambar">Falta permiso</span>';
+    const linea = e.ultimo_detectado
+      ? `Último aviso: ${esc(e.ultimo_app || '')} · ${esc(hace(e.ultimo_detectado / 1000))}${e.pendientes ? ` · ${e.pendientes} por enviar` : ''}`
+      : 'Todavía no llegó ningún aviso.';
+    return `<section class="tarjeta pila con-ayuda" aria-labelledby="a-avisos" style="grid-column:1/-1">
+      <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-avisos">Avisos de Prex y BROU</h2></div>${chip}</div>
+      ${e.permiso ? `<span>${linea}</span>` : `<div class="acciones" style="justify-content:flex-start;flex-wrap:wrap">
+        <button type="button" class="boton" data-accion="avisos-permiso">${svg('campana', 18)}Dar permiso</button>
+        <button type="button" class="boton texto" data-accion="avisos-restringido">Dice "ajuste restringido"</button></div>`}
+      ${ayuda('avisos-android')}
+    </section>`;
+  }
+
   function htmlAvisos(alertas) {
     const lineas = alertas.slice(0, 3).map((a) => {
       if (a.tipo === 'inversion') {
@@ -1204,7 +1239,7 @@
       <div class="tira con-ayuda" id="mov-tira"></div>
       <div class="filtros">
         <div class="chips-filtro" role="group" aria-label="Cómo se cargó">
-          ${chip('todos', 'Todos')}${chip('revisar', 'Por revisar')}${chip('manual', 'Manual', 'lapiz')}${chip('correo', 'Mail del banco', 'sobre')}${chip('whatsapp', 'Mensaje', 'chat')}${chip('audio', 'Audio', 'mic')}
+          ${chip('todos', 'Todos')}${chip('revisar', 'Por revisar')}${chip('manual', 'Manual', 'lapiz')}${chip('correo', 'Mail del banco', 'sobre')}${chip('whatsapp', 'Mensaje', 'chat')}${chip('audio', 'Audio', 'mic')}${chip('aviso', 'Aviso del banco', 'campana')}
         </div>
         <div class="filtros-der">
           <label class="filtro-select">Tipo
@@ -2489,6 +2524,7 @@
     principal.innerHTML = `<header class="encabezado"><div class="encabezado-texto"><span class="encabezado-sub">Versión ${esc(est.version)}</span><h1>Ajustes</h1></div></header>
       <div class="desplazable"><div class="dos-mitades">
         ${seccionApariencia()}
+        ${seccionAvisosAndroid()}
         ${seccionNube(nube)}
         ${ES_WEB ? '' : seccionWhatsapp(wa)}${!ES_WEB && wa.voz && wa.voz.instalando ? (setTimeout(seguirVoz, 0), '') : ''}
         ${ES_WEB ? '' : seccionCorreo(cor)}
@@ -3225,6 +3261,18 @@
   async function descargar(ruta, nombre) {
     try {
       const blob = await api('GET', ruta);
+      if (window.MFAndroid && window.MFAndroid.guardarArchivo) {     // app de Android: va a Descargas
+        const b64 = await new Promise((ok, mal) => {
+          const lector = new FileReader();
+          lector.onload = () => ok(String(lector.result).split(',')[1] || '');
+          lector.onerror = () => mal(lector.error);
+          lector.readAsDataURL(blob);
+        });
+        const error = window.MFAndroid.guardarArchivo(nombre, b64, blob.type || 'application/octet-stream');
+        if (error) throw new Error(error);
+        toast('Archivo guardado en Descargas');
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -3384,6 +3432,9 @@
     'moneda-inv': (el) => { E.monedaInv = el.dataset.valor; render(); },
     periodo: (el) => { E.periodo = el.dataset.valor; render(); },
     'cerrar-aviso': () => { E.avisoCerrado = true; render(); },
+    'cerrar-aviso-android': () => { try { localStorage.setItem('mf-aviso-android', '1'); } catch (e) { /* nada */ } render(); },
+    'avisos-permiso': () => { if (window.MFAndroid) window.MFAndroid.pedirPermisoAvisos(); },
+    'avisos-restringido': () => { if (window.MFAndroid) window.MFAndroid.abrirInfoApp(); },
     'ver-mov': (el) => {
       E.movSel = Number(el.dataset.id);
       if (!fechaEnPeriodo(el.dataset.fecha)) { E.vista = 'mes'; E.mes = el.dataset.fecha.slice(0, 7); }
@@ -3688,6 +3739,12 @@
     window.addEventListener('online', () => { espera = 2000; conectar(); });
     setTimeout(conectar, 1500);
   })();
+
+  if (window.MFAndroid) {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && (rutaActual() === 'ajustes' || rutaActual() === 'resumen')) render();
+    });
+  }
 
   const popAyuda = document.createElement('div');
   popAyuda.id = 'ayuda-pop';

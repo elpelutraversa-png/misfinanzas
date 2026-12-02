@@ -4,7 +4,7 @@
   'use strict';
   const URL_NUBE = 'https://qifxbfdpnxekqnucubql.supabase.co';
   const CLAVE = 'sb_publishable_jap8e4aV_PsGBoQPlUjCOQ_ZJIR8PUX';   // pública por diseño
-  const VERSION = '2.2.0';
+  const VERSION = '2.3.0';
   const CLAVE_SESION = 'mf-sesion';
 
   // --------------------------------------------------------------- sesión
@@ -129,11 +129,25 @@
       if (capa) { capa.remove(); capa = null; }
       avisarListo();
       tareasDeFondo();
+      registrarAndroid();
     } catch (e) {
       const sinNube = /todavía no tiene datos/.test(e.message);
       pantalla('error', sinNube ? 'La nube todavía no tiene tus datos. Conectá primero la PC (Ajustes → Nube).'
         : 'No se pudo arrancar: ' + e.message);
     }
+  }
+
+  // App de Android: el celular pide su propio permiso para mandar los avisos de Prex y del BROU a la nube
+  async function registrarAndroid() {
+    const A = window.MFAndroid;
+    if (!A || !A.tieneCelularRegistrado || A.tieneCelularRegistrado()) return;
+    try {
+      const r = await fetch(`${URL_NUBE}/functions/v1/avisos?registrar=1`, {
+        method: 'POST', body: JSON.stringify({ nombre: 'Android' }),
+        headers: { Authorization: 'Bearer ' + await token(), apikey: CLAVE, 'Content-Type': 'application/json' } });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.token) A.registrarCelular(d.token);
+    } catch (e) { /* se reintenta la próxima vez que se abra */ }
   }
 
   function salir() {
