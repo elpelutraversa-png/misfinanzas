@@ -1,0 +1,79 @@
+# Mis finanzas · compila la app de Android y la publica para descargar.
+# Va en el repositorio como .github/workflows/apk.yml (se crea una sola vez desde la web de GitHub).
+# El proyecto viene en android.zip (lo arma web_movil/construir.py desde la carpeta android/ de la PC).
+# Descarga: https://github.com/elpelutraversa-png/misfinanzas/releases/download/app/misfinanzas.apk
+# Firma: la primera vez se crea android-firma.p12, protegida con el secreto FIRMA_CLAVE, y se guarda en
+# el repositorio; después se usa siempre la misma (así el celular acepta las actualizaciones).
+name: App de Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [android.zip]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Proyecto
+        run: rm -rf proyecto && mkdir proyecto && cd proyecto && unzip -q ../android.zip
+      - name: Motor (Pyodide) adentro de la app
+        run: |
+          V=$(cat proyecto/pyodide-version.txt)
+          D=proyecto/app/src/main/assets/pyodide
+          mkdir -p $D
+          if npm pack "pyodide@$V" --silent >/dev/null 2>&1 && tar -xzf "pyodide-$V.tgz"; then
+            cp package/pyodide.mjs package/pyodide.asm.js package/pyodide.asm.wasm package/python_stdlib.zip package/pyodide-lock.json $D/ 2>/dev/null || true
+          fi
+          for f in pyodide.mjs pyodide.asm.js pyodide.asm.wasm python_stdlib.zip pyodide-lock.json; do
+            [ -s "$D/$f" ] || curl -fsSL -o "$D/$f" "https://cdn.jsdelivr.net/pyodide/v$V/full/$f" || rm -f "$D/$f"
+          done
+          if [ -s "$D/pyodide.mjs" ] && [ -s "$D/pyodide.asm.wasm" ]; then echo "$V" > $D/VERSION; else rm -rf $D; echo "::warning::Sin motor incluido: se bajará de internet"; fi
+          ls -la $D || true
+      - name: Firma
+        env:
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+        run: |
+          if [ -z "$FIRMA_CLAVE" ]; then echo "::error::Falta el secreto FIRMA_CLAVE (Settings > Secrets > Actions)"; exit 1; fi
+          if [ ! -f android-firma.p12 ]; then
+            keytool -genkeypair -keystore android-firma.p12 -storetype PKCS12 -storepass "$FIRMA_CLAVE" \
+              -keypass "$FIRMA_CLAVE" -alias misfinanzas -keyalg RSA -keysize 3072 -validity 20000 -dname "CN=Mis finanzas"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add android-firma.p12
+            git commit -m "Firma de la app de Android (protegida con FIRMA_CLAVE)"
+            git push
+          fi
+      - name: Compilar
+        working-directory: proyecto
+        env:
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+          FIRMA_ARCHIVO: ${{ github.workspace }}/android-firma.p12
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.${{ github.run_number }}"
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp proyecto/app/build/outputs/apk/release/app-release.apk misfinanzas.apk
+          ls -la misfinanzas.apk
+          gh release view app >/dev/null 2>&1 || gh release create app --title "App de Android" \
+            --notes "Bajá misfinanzas.apk desde el celular e instalala."
+          gh release upload app misfinanzas.apk --clobber
