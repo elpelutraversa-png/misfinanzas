@@ -1,0 +1,54 @@
+# Mis finanzas · arma el programa de Windows (MisFinanzasSetup.exe) y lo publica.
+# Va en el repositorio como .github/workflows/pc.yml. El proyecto viene en pc.zip (lo arma construir.py).
+# Descarga: https://github.com/elpelutraversa-png/misfinanzas/releases/download/pc/MisFinanzasSetup.exe
+# El programa instalado se fija en version.txt (mismo release) y se actualiza solo.
+name: Programa de Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [pc.zip]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pc
+  cancel-in-progress: true
+
+jobs:
+  pc:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Proyecto
+        shell: pwsh
+        run: Expand-Archive -Path pc.zip -DestinationPath proyecto
+      - name: Herramientas
+        run: python -m pip install --upgrade pip pyinstaller pywebview
+      - name: Programa
+        working-directory: proyecto
+        run: pyinstaller --noconfirm misfinanzas.spec
+      - name: Instalador
+        working-directory: proyecto
+        shell: pwsh
+        run: |
+          $env:MF_VERSION = (Get-Content version.txt).Trim()
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc instalador.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item version.txt salida\version.txt
+          Get-ChildItem salida
+      - name: Publicar
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view pc >/dev/null 2>&1 || gh release create pc --title "Programa de Windows" \
+            --notes "Bajá MisFinanzasSetup.exe e instalalo. Después se actualiza solo."
+          gh release upload pc proyecto/salida/MisFinanzasSetup.exe proyecto/salida/version.txt --clobber
