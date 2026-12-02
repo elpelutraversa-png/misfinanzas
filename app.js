@@ -3634,6 +3634,61 @@
     window.addEventListener('hashchange', () => { raiz.classList.remove('fab-oculto'); ultimo = 0; });
   })();
 
+  // Avisos al instante de la nube (Supabase Realtime, canal "mf"): si llega un mensaje de WhatsApp se carga
+  // en el momento, y si otro dispositivo guardó algo se trae en el momento. El aviso no trae datos.
+  // Si la conexión se corta se reconecta sola; las revisiones periódicas siguen como respaldo.
+  (() => {
+    if (typeof WebSocket === 'undefined') return;
+    const DIRECCION = 'wss://qifxbfdpnxekqnucubql.supabase.co/realtime/v1/websocket'
+      + '?apikey=sb_publishable_jap8e4aV_PsGBoQPlUjCOQ_ZJIR8PUX&vsn=1.0.0';
+    let ws = null, latido = null, espera = 2000, ref = 0, reintento = null;
+    const pendiente = {};
+    const enviarWs = (m) => { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); } catch (e) { /* nada */ } };
+    function correr(tipo) {
+      clearTimeout(pendiente[tipo]);
+      pendiente[tipo] = setTimeout(async () => {
+        try {
+          if (ES_WEB && PUENTE.tarea) {
+            await PUENTE.tarea(tipo === 'mensaje' ? 'whatsapp' : 'traer');   // avisa sola a la pantalla
+            return;
+          }
+          if (tipo === 'mensaje') await api('POST', '/whatsapp/revisar?auto=1');
+          else await api('POST', '/nube/sincronizar');
+        } catch (e) { /* se reintenta en la revisión periódica */ }
+        window.dispatchEvent(new Event('mf-novedades'));
+      }, tipo === 'mensaje' ? 100 : 500);
+    }
+    function conectar() {
+      clearTimeout(reintento);
+      if (ws && ws.readyState <= 1) return;
+      try { ws = new WebSocket(DIRECCION); } catch (e) { reintentar(); return; }
+      ws.onopen = () => {
+        espera = 2000;
+        ref += 1;
+        enviarWs({ topic: 'realtime:mf', event: 'phx_join', ref: String(ref), join_ref: String(ref),
+          payload: { config: { broadcast: { self: false }, presence: { key: '' }, postgres_changes: [], private: false } } });
+        clearInterval(latido);
+        latido = setInterval(() => { ref += 1; enviarWs({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(ref) }); }, 25000);
+      };
+      ws.onmessage = (ev) => {
+        let m = null;
+        try { m = JSON.parse(ev.data); } catch (e) { return; }
+        const tipo = m && m.event === 'broadcast' && m.payload && m.payload.event;
+        if (tipo === 'mensaje' || tipo === 'ops') correr(tipo);
+      };
+      ws.onclose = () => { clearInterval(latido); reintentar(); };
+      ws.onerror = () => { try { ws.close(); } catch (e) { /* nada */ } };
+    }
+    function reintentar() {
+      clearTimeout(reintento);
+      reintento = setTimeout(conectar, espera);
+      espera = Math.min(espera * 2, 60000);
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) conectar(); });
+    window.addEventListener('online', () => { espera = 2000; conectar(); });
+    setTimeout(conectar, 1500);
+  })();
+
   const popAyuda = document.createElement('div');
   popAyuda.id = 'ayuda-pop';
   popAyuda.setAttribute('role', 'tooltip');

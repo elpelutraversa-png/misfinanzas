@@ -4,7 +4,7 @@
   'use strict';
   const URL_NUBE = 'https://qifxbfdpnxekqnucubql.supabase.co';
   const CLAVE = 'sb_publishable_jap8e4aV_PsGBoQPlUjCOQ_ZJIR8PUX';   // pública por diseño
-  const VERSION = '2.1.3';
+  const VERSION = '2.2.0';
   const CLAVE_SESION = 'mf-sesion';
 
   // --------------------------------------------------------------- sesión
@@ -163,6 +163,7 @@
                       cuerpo: cuerpo === undefined ? '' : JSON.stringify(cuerpo) });
     },
     sincronizar: () => tarea('traer'),
+    tarea: async (nombre) => { await listo; return tarea(nombre); },   // la usan los avisos al instante
     salir,
   };
 
