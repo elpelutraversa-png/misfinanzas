@@ -1755,7 +1755,7 @@
     const mon = inv.moneda_valor;
     const formato = (v) => dinero(v, mon);
     const datos = [
-      ['Pusiste', dinero(inv.monto_invertido, inv.tipo === 'ui' ? 'UYU' : inv.moneda)],
+      ['Pusiste', inv.moneda_original === 'UI' ? `${numeroTexto(inv.cantidad_ui, 2)} UI (${dinero(inv.invertido_moneda, mon)})` : dinero(inv.invertido_moneda !== undefined ? inv.invertido_moneda : inv.monto_invertido, mon)],
       ['Vale hoy', dinero(inv.valor_actual, mon)],
       ['Ganancia', `${dinero(inv.ganancia, mon, { signo: true })} (${porcentaje(inv.rend_pct, true)})`],
       ['Desde', fechaCorta(inv.fecha_inicio, true)],
@@ -1831,7 +1831,9 @@
   function detalleInversion(i) {
     if (i.tipo === 'plazo') {
       const tasa = i.tasa_anual !== null && i.tasa_anual !== undefined ? i.tasa_anual : i.tasa_efectiva;
-      return `${i.dias_total} días${tasa !== undefined && tasa !== null ? ' · tasa anual ' + porcentaje(tasa, false) : ''}`;
+      const enUi = i.moneda_original === 'UI'
+        ? ` · ${numeroTexto(i.cantidad_ui, 2)} UI` + (i.estado_valor === 'sin_cotizacion' ? ' · falta el valor de la UI' : ` · UI hoy ${numeroTexto(i.ui_hoy, 4)}`) : '';
+      return `${i.dias_total} días${tasa !== undefined && tasa !== null ? ' · tasa anual ' + porcentaje(tasa, false) : ''}${enUi}`;
     }
     if (i.tipo === 'ui') {
       const base = `${numeroTexto(i.cantidad_ui, 2)} UI`;
@@ -1860,7 +1862,7 @@
     return `<tr${cerrada ? ' style="opacity:.6"' : ''}>
       <td><div class="detalle-celda"><span class="swatch" style="background:${i.color}"></span><div class="texto"><span class="titulo"><button type="button" class="enlace-nombre" data-accion="ver-inv" data-id="${i.id}" title="Ver su gráfica">${esc(i.nombre)}</button>${cerrada ? ' <span class="chip gris chico">Cerrada</span>' : ''}</span><span class="sub">${esc(detalleInversion(i))}</span></div></div></td>
       <td class="sec nw">${esc(i.subtipo || i.grupo)}</td>
-      <td class="der nw sec">${esc(dinero(i.monto_invertido, i.moneda === 'UI' ? 'UYU' : (i.tipo === 'ui' ? 'UYU' : i.moneda)))}</td>
+      <td class="der nw sec">${esc(dinero(i.invertido_moneda !== undefined ? i.invertido_moneda : i.monto_invertido, i.moneda_valor))}</td>
       <td class="der nw" style="font-weight:600">${esc(dinero(i.valor_actual, i.moneda_valor))}${sinCot}</td>
       <td class="der nw">${esc(dinero(i.ganancia, i.moneda_valor, { signo: true }))}</td>
       <td class="der nw">${delta(i.rend_pct, porcentaje(i.rend_pct, true))}</td>
@@ -2989,8 +2991,9 @@
       } : { nombre: '', monto: '', inicio: hoyIso(), venc: '', tasa: '', montoVenc: '', simbolo: '', cantidad: '', ui: '', valor: '', notas: '', aviso: true },
     };
     const campo = (nombre, etiqueta, valor, extra) => `<label class="campo"><span>${etiqueta}</span><input name="${nombre}" value="${esc(valor || '')}" ${extra || ''}></label>`;
-    const segMoneda = () => `<div class="campo"><span>Moneda</span><div class="segmentado" role="group" aria-label="Moneda">
-      <button type="button" data-moneda="UYU" aria-pressed="${st.moneda === 'UYU'}">$U</button><button type="button" data-moneda="USD" aria-pressed="${st.moneda === 'USD'}">US$</button></div></div>`;
+    const segMoneda = (conUi) => `<div class="campo"><span>Moneda</span><div class="segmentado" role="group" aria-label="Moneda">
+      <button type="button" data-moneda="UYU" aria-pressed="${st.moneda === 'UYU'}">$U</button><button type="button" data-moneda="USD" aria-pressed="${st.moneda === 'USD'}">US$</button>${conUi ? `<button type="button" data-moneda="UI" aria-pressed="${st.moneda === 'UI'}" title="Unidades indexadas">UI</button>` : ''}</div></div>`;
+    const campoUi = (etiqueta) => `<label class="campo"><span>${etiqueta}</span><span style="display:flex;gap:8px"><input name="ui" value="${esc(st.v.ui)}" inputmode="decimal" placeholder="Ej: 6,2105"><button type="button" class="boton sec chico" style="height:46px" data-buscar-ui>Buscar</button></span></label>`;
 
     function camposTipo() {
       const v = st.v;
@@ -2999,18 +3002,19 @@
       if (st.tipo === 'plazo') {
         return `<div class="fila-campos">${campo('nombre', 'Nombre', v.nombre, 'maxlength="80" placeholder="Ej: Plazo fijo en dólares"')}
             <label class="campo"><span>Tipo</span><select name="subtipo">${['Plazo fijo', 'Letras', 'Otro a tasa fija'].map((s) => `<option${st.subtipo === s ? ' selected' : ''}>${s}</option>`).join('')}</select></label></div>
-          <div class="fila-campos">${segMoneda()}${campo('monto', 'Monto invertido', v.monto, 'inputmode="decimal" placeholder="Ej: 5.000"')}</div>
+          <div class="fila-campos">${segMoneda(true)}${campo('monto', st.moneda === 'UI' ? 'Monto invertido (en UI)' : 'Monto invertido', v.monto, `inputmode="decimal" placeholder="${st.moneda === 'UI' ? 'Ej: 10.000' : 'Ej: 5.000'}"`)}</div>
           <div class="fila-campos">${campo('inicio', 'Fecha de inicio', v.inicio, 'type="date"')}${campo('venc', 'Fecha de vencimiento', v.venc, 'type="date"')}</div>
+          ${st.moneda === 'UI' ? `<div class="fila-campos">${campoUi('Valor de la UI al invertir')}</div>` : ''}
           <div class="campo"><span>¿Qué dato tenés?</span><div class="radio-linea">
             <label class="casilla"><input type="radio" name="modo" value="tasa"${st.modo === 'tasa' ? ' checked' : ''}>La tasa anual</label>
             <label class="casilla"><input type="radio" name="modo" value="monto"${st.modo === 'monto' ? ' checked' : ''}>Cuánto cobro al vencer</label></div></div>
-          ${st.modo === 'tasa' ? campo('tasa', 'Tasa anual (%)', v.tasa, 'inputmode="decimal" placeholder="Ej: 4,1"') : campo('montoVenc', 'Monto que cobrás al vencer', v.montoVenc, 'inputmode="decimal" placeholder="Ej: 5.051"')}
+          ${st.modo === 'tasa' ? campo('tasa', st.moneda === 'UI' ? 'Tasa anual en UI (%)' : 'Tasa anual (%)', v.tasa, 'inputmode="decimal" placeholder="Ej: 4,1"') : campo('montoVenc', st.moneda === 'UI' ? 'UI que cobrás al vencer' : 'Monto que cobrás al vencer', v.montoVenc, 'inputmode="decimal" placeholder="Ej: 5.051"')}
           ${comunesFin}`;
       }
       if (st.tipo === 'ui') {
         return `${campo('nombre', 'Nombre', v.nombre, 'maxlength="80" placeholder="Ej: Bono en UI 2028"')}
           <div class="fila-campos">${campo('monto', 'Monto invertido ($U)', v.monto, 'inputmode="decimal" placeholder="Ej: 80.000"')}${campo('inicio', 'Fecha de compra', v.inicio, 'type="date"')}</div>
-          <div class="fila-campos"><label class="campo"><span>Valor de la UI al comprar</span><span style="display:flex;gap:8px"><input name="ui" value="${esc(v.ui)}" inputmode="decimal" placeholder="Ej: 6,2105"><button type="button" class="boton sec chico" style="height:46px" data-buscar-ui>Buscar</button></span></label>
+          <div class="fila-campos">${campoUi('Valor de la UI al comprar')}
             ${campo('cantidad', 'o cantidad de UI (opcional)', v.cantidad, 'inputmode="decimal" placeholder="Ej: 12.903,22"')}</div>
           <div class="fila-campos">${campo('tasa', 'Tasa real anual (%) (opcional)', v.tasa, 'inputmode="decimal" placeholder="Ej: 2,5"')}${campo('venc', 'Vencimiento (opcional)', v.venc, 'type="date"')}</div>
           ${comunesFin}`;
@@ -3049,6 +3053,8 @@
         if (st.modo === 'tasa') { tasa = parseMonto(v.tasa); if (tasa >= 0) final = monto * (1 + (tasa / 100) * dias / 365); }
         else { final = parseMonto(v.montoVenc); if (final > 0) tasa = ((final / monto) - 1) * 365 / dias * 100; }
         if (final > 0) texto = `Al vencer (${fechaCorta(v.venc, true)}) cobrás ${dinero(final, st.moneda)} · ganancia ${dinero(final - monto, st.moneda, { signo: true })} en ${dias} días · tasa anual ${porcentaje(tasa, false)}`;
+        const uiHoy = E.base.cotizaciones.ui ? E.base.cotizaciones.ui.valor : null;
+        if (final > 0 && st.moneda === 'UI' && uiHoy) texto += ` · con la UI de hoy (${numeroTexto(uiHoy, 4)}) son ${dinero(final * uiHoy, 'UYU')}`;
       } else if (st.tipo === 'ui' && monto > 0) {
         const ui = parseMonto(v.ui);
         const cantidad = parseMonto(v.cantidad) > 0 ? parseMonto(v.cantidad) : ui > 0 ? monto / ui : null;
@@ -3123,14 +3129,20 @@
             st.tipo = tipo.dataset.tipoInv;
             st.precio = null;
             if (st.tipo === 'mercado' || st.tipo === 'cripto') st.moneda = 'USD';
-            if (st.tipo === 'ui') st.moneda = 'UYU';
+            if (st.tipo === 'ui' || (st.tipo === 'otro' && st.moneda === 'UI')) st.moneda = 'UYU';
             errorForm(form, '');
             pintar(form);
             if (st.tipo === 'ui') buscarUi(form, false);
           } else if (moneda) {
+            const antes = st.moneda;
             st.moneda = moneda.dataset.moneda;
-            form.querySelectorAll('[data-moneda]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.moneda === st.moneda)));
-            previa(form);
+            if (st.tipo === 'plazo' && (antes === 'UI') !== (st.moneda === 'UI')) {
+              leer(form); pintar(form);
+              if (st.moneda === 'UI') buscarUi(form, false);
+            } else {
+              form.querySelectorAll('[data-moneda]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.moneda === st.moneda)));
+              previa(form);
+            }
           } else if (ev.target.closest('[data-buscar-ui]')) {
             await buscarUi(form, true);
           } else if (ev.target.closest('[data-buscar-precio]')) {
@@ -3144,7 +3156,7 @@
         });
         form.addEventListener('change', (ev) => {
           if (ev.target.name === 'modo') { leer(form); st.modo = ev.target.value; form.querySelector('[data-campos]').innerHTML = camposTipo(); previa(form); return; }
-          if (ev.target.name === 'inicio' && st.tipo === 'ui') { buscarUi(form, false); }
+          if (ev.target.name === 'inicio' && (st.tipo === 'ui' || (st.tipo === 'plazo' && st.moneda === 'UI'))) { st.v.ui = ''; buscarUi(form, false); }
           if (ev.target.name === 'simbolo') { st.precio = null; }
           previa(form);
         });
@@ -3162,7 +3174,7 @@
         };
         if (!datos.nombre) {
           if (st.tipo === 'mercado' || st.tipo === 'cripto') datos.nombre = v.simbolo.trim().toUpperCase();
-          else if (st.tipo === 'plazo') datos.nombre = `${st.subtipo} en ${st.moneda === 'USD' ? 'dólares' : 'pesos'}`;
+          else if (st.tipo === 'plazo') datos.nombre = `${st.subtipo} en ${st.moneda === 'USD' ? 'dólares' : st.moneda === 'UI' ? 'UI' : 'pesos'}`;
           else if (st.tipo === 'ui') datos.nombre = 'Bono en UI';
         }
         if (!datos.nombre) { errorForm(form, 'Poné un nombre.'); return; }
@@ -3171,6 +3183,7 @@
         if (st.tipo === 'plazo') {
           datos.subtipo = st.subtipo;
           if (!v.venc) { errorForm(form, 'Poné la fecha de vencimiento.'); return; }
+          if (st.moneda === 'UI') { const ui = parseMonto(v.ui); datos.ui_inicial = ui > 0 ? ui : null; }
           if (st.modo === 'tasa') {
             const tasa = parseMonto(v.tasa);
             if (!(tasa >= 0)) { errorForm(form, 'Poné la tasa anual (por ejemplo 4,1).'); return; }
