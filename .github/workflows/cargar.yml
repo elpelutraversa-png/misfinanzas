@@ -1,0 +1,38 @@
+# Mis finanzas · carga de mensajes de WhatsApp con la PC y el celular apagados.
+# Va en el repositorio como .github/workflows/cargar.yml (se crea una sola vez desde la web de GitHub).
+# Lo dispara el bot (función smart-responder, secreto GH_TOKEN) cuando llega un mensaje, y además
+# corre una vez por hora por si algún aviso se perdió. El programa es cargar_nube.py (va con la app).
+name: Cargar mensajes de WhatsApp
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 * * * *"
+
+concurrency:
+  group: cargar-whatsapp
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cargar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            python.json
+            cargar_nube.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Cargar mensajes
+        env:
+          TZ: America/Montevideo
+          MF_CORREO: ${{ secrets.MF_CORREO }}
+          MF_CLAVE: ${{ secrets.MF_CLAVE }}
+        run: python cargar_nube.py
