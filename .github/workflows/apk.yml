@@ -39,9 +39,9 @@ jobs:
           D=proyecto/app/src/main/assets/pyodide
           mkdir -p $D
           if npm pack "pyodide@$V" --silent >/dev/null 2>&1 && tar -xzf "pyodide-$V.tgz"; then
-            cp package/pyodide.mjs package/pyodide.asm.js package/pyodide.asm.wasm package/python_stdlib.zip package/pyodide-lock.json $D/ 2>/dev/null || true
+            cp package/pyodide.mjs package/pyodide.asm.mjs package/pyodide.asm.js package/pyodide.asm.wasm package/python_stdlib.zip package/pyodide-lock.json $D/ 2>/dev/null || true
           fi
-          for f in pyodide.mjs pyodide.asm.js pyodide.asm.wasm python_stdlib.zip pyodide-lock.json; do
+          for f in pyodide.mjs pyodide.asm.mjs pyodide.asm.wasm python_stdlib.zip pyodide-lock.json; do
             [ -s "$D/$f" ] || curl -fsSL -o "$D/$f" "https://cdn.jsdelivr.net/pyodide/v$V/full/$f" || rm -f "$D/$f"
           done
           if [ -s "$D/pyodide.mjs" ] && [ -s "$D/pyodide.asm.wasm" ]; then echo "$V" > $D/VERSION; else rm -rf $D; echo "::warning::Sin motor incluido: se bajará de internet"; fi
