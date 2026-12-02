@@ -413,6 +413,17 @@
         chipAu.textContent = listo ? 'Listo' : 'Activar';
       }
     }
+    const chipAv = document.getElementById('chip-avisos');
+    if (chipAv && E.base.avisos) {
+      const ultimo = E.base.avisos.ultimo ? Date.parse(String(E.base.avisos.ultimo).replace(' ', 'T')) : 0;
+      const dias = ultimo ? (Date.now() - ultimo) / 86400000 : null;
+      const estado = dias === null ? ['azul', 'Celular'] : dias <= 14 ? ['verde', 'Listo'] : ['ambar', 'Sin avisos'];
+      chipAv.className = `chip chico ${estado[0]}`;
+      chipAv.textContent = estado[1];
+      chipAv.parentElement.title = dias === null
+        ? 'Se activa en la app de Android: Ajustes → Avisos de Prex y BROU'
+        : `Último movimiento por aviso: ${fechaCorta(String(E.base.avisos.ultimo).slice(0, 10))}`;
+    }
   }
   function categoriaPorId(id) { return (E.base.categorias || []).find((c) => c.id === id); }
   function medioPorId(id) { return (E.base.medios || []).find((m) => m.id === id); }
