@@ -304,10 +304,17 @@ svg { flex: none; }
 .etiquetas-meses .actual { color: var(--tinta); font-weight: 600; }
 .etiquetas-meses .et-corto { display: none; }
 
-.lista-categorias { min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(96px, 138px) minmax(0, 1fr) auto; column-gap: calc(16px * var(--dens)); row-gap: calc(14px * var(--dens)); align-content: start; align-items: center; font-size: calc(15px * var(--letra)); }
+.lista-categorias { min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); row-gap: calc(14px * var(--dens)); align-content: start; font-size: calc(15px * var(--letra)); }
+.cat-fila { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cat-linea { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cat-linea .nombre { flex: 1 1 auto; }
 .lista-categorias .nombre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cat-pista { height: 14px; }
-.cat-pista > div { height: 100%; background: var(--barra); border-radius: 0 calc(4px * var(--redondeo)) calc(4px * var(--redondeo)) 0; min-width: 2px; }
+/* la barra con el color de la categoría (el mismo del dibujito) */
+.cat-fila { --c: var(--barra); }
+.cat-pista { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--c) 16%, transparent); overflow: hidden; }
+.cat-pista > div { height: 100%; background: var(--c); border-radius: 999px; min-width: 4px; }
+:root[data-tema="oscuro"] .cat-pista > div, .oscuro .cat-pista > div { background: color-mix(in srgb, var(--c) 70%, #fff); }
+:root[data-tema="oscuro"] .cat-pista, .oscuro .cat-pista { background: color-mix(in srgb, var(--c) 22%, transparent); }
 .lista-categorias .valor { text-align: right; font-weight: 600; white-space: nowrap; }
 
 /* -------------------------------------------------------- vencimientos */
@@ -1175,7 +1182,7 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
 .tabla-pres { min-width: 760px; }
 .pres-nombre { white-space: nowrap; }
 @media (max-width: 760px) {
-  .lista-categorias { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; column-gap: 10px; row-gap: 12px; font-size: 14.5px; }
+  .lista-categorias { row-gap: 12px; font-size: 14.5px; }
 
   /* Ingresos fijos: el texto con todo el ancho; monto y botones a la derecha */
   .fijo-fila { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: start; padding: 10px 0; }

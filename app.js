@@ -1020,7 +1020,7 @@
   }
   function filasDeLista(caja) {
     if (caja.matches('.tabla-caja')) return [...caja.querySelectorAll('tbody tr')];
-    if (caja.matches('.lista-categorias')) return [...caja.querySelectorAll('.nombre')];
+    if (caja.matches('.lista-categorias')) return [...caja.querySelectorAll('.cat-fila')];
     return [...caja.children];
   }
   // Cada lista muestra las filas que entran en su recuadro; si sobra un poco de lugar, las reparte.
@@ -1182,9 +1182,10 @@
       cats = cats.slice(0, tope - 1).concat([{ nombre: 'Otras categorías', total: resto }]);
     }
     const max = Math.max(...cats.map((c) => c.total), 1);
-    const filas = cats.map((c) => `<span class="nombre" title="${esc(c.nombre)}">${iconoCat(c.nombre === 'Otras categorías' ? 'Otros' : c.nombre)}${esc(c.nombre)}</span>
-      <div class="cat-pista" aria-hidden="true"><div style="width:${Math.max(1, (c.total / max) * 100).toFixed(1)}%"></div></div>
-      <span class="valor">${esc(dinero(c.total, mon, { redondo: true }))}</span>`).join('');
+    // nombre y monto en una línea, la barra finita abajo: así el nombre nunca se corta
+    const filas = cats.map((c) => `<div class="cat-fila" style="--c:${dibujoCat(c.nombre === 'Otras categorías' ? 'Otros' : c.nombre)[0]}"><div class="cat-linea"><span class="nombre" title="${esc(c.nombre)}">${iconoCat(c.nombre === 'Otras categorías' ? 'Otros' : c.nombre)}${esc(c.nombre)}</span>
+      <span class="valor">${esc(dinero(c.total, mon, { redondo: true }))}</span></div>
+      <div class="cat-pista" aria-hidden="true"><div style="width:${Math.max(1, (c.total / max) * 100).toFixed(1)}%"></div></div></div>`).join('');
     return `${cabeza}<div class="lista-categorias">${filas}</div>`;
   }
 
