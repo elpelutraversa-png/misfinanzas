@@ -1624,7 +1624,7 @@
             ${linea3 ? `<path class="ga-linea3" d="${linea3}" vector-effect="non-scaling-stroke"/>` : ''}
             <path class="ga-linea" d="${linea}" vector-effect="non-scaling-stroke"/>
           </svg>
-          <div class="ga-eje-y${op.eje2 ? ' doble' : ''}" aria-hidden="true">${marcas.map((v) => `<span style="top:${(Y(v) / 10).toFixed(2)}%">${esc(formatoEje(v))}${op.eje2 ? `<small>${esc(formatoEje(v * op.eje2.factor))}</small>` : ''}</span>`).join('')}</div>
+          <div class="ga-eje-y${op.eje2 ? ' doble' : ''}" aria-hidden="true">${marcas.map((v) => `<span style="top:${(Y(v) / 10).toFixed(2)}%">${op.eje2 ? `<b>${esc(formatoEje(v))}</b><small>${esc(formatoEje(v * op.eje2.factor))}</small>` : esc(formatoEje(v))}</span>`).join('')}${op.eje2 ? `<span class="ga-eje-tit" title="${esc(op.eje2.ayuda)}"><b>Hoy</b><small>${esc(op.eje2.desde)}</small></span>` : ''}</div>
           ${previo}
           <div class="ga-cruz" hidden></div>
           <span class="ga-punto ga-fin" style="left:100%;top:${(Y(ultimo.v) / 10).toFixed(2)}%"></span>
@@ -1795,8 +1795,9 @@ ${selectorVista('data-vista-inv')}</div>
     if (mon !== 'USD' || conTasa.length < 2) return null;
     const tasaHoy = conTasa[conTasa.length - 1][3];
     const tasaIni = conTasa[0][3];
-    resumen.insertAdjacentHTML('beforeend', `<div class="leyenda-eje2" title="Arriba: con el dólar de hoy (${esc(dinero(tasaHoy, 'UYU'))}). Abajo: con el dólar del ${esc(fechaCorta(conTasa[0][0], true))} (${esc(dinero(tasaIni, 'UYU'))}).">Eje: US$ de hoy · <span class="texto-apagado">US$ del ${esc(fechaCorta(conTasa[0][0], true))}</span></div>`);
-    return { factor: tasaHoy / tasaIni };
+    const fecha = conTasa[0][0];
+    return { factor: tasaHoy / tasaIni, desde: fechaCorta(fecha),
+      ayuda: `US$ hoy: con el dólar de hoy (${dinero(tasaHoy, 'UYU')}). US$ ${fechaCorta(fecha, true)}: los mismos pesos con el dólar de ese día (${dinero(tasaIni, 'UYU')}).` };
   }
   async function pintarEvolucion(id) {
     const caja = document.getElementById('evo-grafico');
