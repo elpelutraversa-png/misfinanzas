@@ -2124,7 +2124,11 @@ ${selectorVista('data-vista-inv')}</div>
       const n = flujo[mon].neto;
       return `<td class="${cero(n) ? '' : n > 0 ? 'texto-positivo' : 'texto-negativo'}">${esc(dinero(n, mon, { signo: true }))}</td>`;
     }).join(''), 'total');
-    return `<table class="flujo-medio${monedas.length > 1 ? ' dos' : ''}">${cabeza}<tbody>
+    // con pesos y dólares, una tablita por moneda (una abajo de la otra): en dos columnas los montos no entraban
+    if (monedas.length > 1) {
+      return `<div class="flujo-monedas">${monedas.map((mon) => `<div class="flujo-moneda"><span class="seccion-titulo">${mon === 'UYU' ? 'Pesos' : 'Dólares'}</span>${bloqueFlujo({ [mon]: flujo[mon] }, sinDatos)}</div>`).join('')}</div>`;
+    }
+    return `<table class="flujo-medio">${cabeza}<tbody>
         ${fila('Ingresos', monedas.map((mon) => celda(flujo[mon].ingresos, mon)).join(''))}
         ${fila('Egresos', monedas.map((mon) => celda(-flujo[mon].egresos, mon)).join(''))}
         ${pases}${total}</tbody></table>`;

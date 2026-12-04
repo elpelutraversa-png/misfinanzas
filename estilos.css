@@ -461,7 +461,12 @@ dl.datos dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: any
 
 /* ------------------------------------------------------- páginas simples */
 .rejilla-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: calc(24px * var(--dens)); align-content: start; }
-.tarjeta-medio { display: flex; flex-direction: column; gap: calc(16px * var(--dens)); }
+.tarjeta-medio { display: flex; flex-direction: column; gap: calc(16px * var(--dens)); min-width: 0; }
+.tarjeta-medio .cabeza .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.flujo-monedas { display: flex; flex-direction: column; gap: calc(14px * var(--dens)); }
+.flujo-moneda { display: flex; flex-direction: column; gap: 2px; }
+.flujo-moneda + .flujo-moneda { padding-top: calc(12px * var(--dens)); border-top: 1px dashed var(--borde-suave); }
+.flujo-medio tr.total td { overflow-wrap: anywhere; }
 .tarjeta-medio .cabeza { display: flex; align-items: center; gap: calc(14px * var(--dens)); }
 .tarjeta-medio .nombre { font-size: calc(18px * var(--letra)); font-weight: 600; }
 .tarjeta-medio .datos-medio { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: calc(10px * var(--dens)) calc(16px * var(--dens)); font-size: calc(15px * var(--letra)); }
