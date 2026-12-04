@@ -1624,7 +1624,7 @@
             ${linea3 ? `<path class="ga-linea3" d="${linea3}" vector-effect="non-scaling-stroke"/>` : ''}
             <path class="ga-linea" d="${linea}" vector-effect="non-scaling-stroke"/>
           </svg>
-          <div class="ga-eje-y" aria-hidden="true">${marcas.map((v) => `<span style="top:${(Y(v) / 10).toFixed(2)}%">${esc(formatoEje(v))}</span>`).join('')}</div>
+          <div class="ga-eje-y${op.eje2 ? ' doble' : ''}" aria-hidden="true">${marcas.map((v) => `<span style="top:${(Y(v) / 10).toFixed(2)}%">${esc(formatoEje(v))}${op.eje2 ? `<small>${esc(formatoEje(v * op.eje2.factor))}</small>` : ''}</span>`).join('')}</div>
           ${previo}
           <div class="ga-cruz" hidden></div>
           <span class="ga-punto ga-fin" style="left:100%;top:${(Y(ultimo.v) / 10).toFixed(2)}%"></span>
@@ -1788,6 +1788,16 @@ ${selectorVista('data-vista-inv')}</div>
       <div id="evo-resumen"></div>
       <div class="evo-plot" id="evo-grafico">${cargandoGrafico('Armando la evolución con las cotizaciones de cada día…')}</div>`;
   }
+  // Segunda escala del eje (solo en dólares): los mismos pesos pasados a dólares con el dólar
+  // del primer día de la gráfica (en "Máx", el día que empezaste a invertir)
+  function ejeDolarInicial(s, mon, resumen) {
+    const conTasa = s.puntos.filter((p) => p[3] > 0);
+    if (mon !== 'USD' || conTasa.length < 2) return null;
+    const tasaHoy = conTasa[conTasa.length - 1][3];
+    const tasaIni = conTasa[0][3];
+    resumen.insertAdjacentHTML('beforeend', `<div class="leyenda-eje2" title="Arriba: con el dólar de hoy (${esc(dinero(tasaHoy, 'UYU'))}). Abajo: con el dólar del ${esc(fechaCorta(conTasa[0][0], true))} (${esc(dinero(tasaIni, 'UYU'))}).">Eje: US$ de hoy · <span class="texto-apagado">US$ del ${esc(fechaCorta(conTasa[0][0], true))}</span></div>`);
+    return { factor: tasaHoy / tasaIni };
+  }
   async function pintarEvolucion(id) {
     const caja = document.getElementById('evo-grafico');
     if (!caja) return;
@@ -1822,7 +1832,8 @@ ${selectorVista('data-vista-inv')}</div>
       if (reales.length >= 2) {
         resumen.innerHTML = cabezaReal(reales[reales.length - 1], formato, mon === 'USD' ? 'En dólares de hoy, sin el efecto de la inflación (se pasa todo a pesos de hoy con la UI)' : 'En pesos de hoy, sin el efecto de la inflación (con la UI)')
           + LEYENDA_REAL('Lo que valen') + avisosSerie;
-        caja.innerHTML = graficoArea(reales, { formato, nombre: 'Valor real de tus inversiones', nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías' });
+        const eje2r = ejeDolarInicial(s, mon, resumen);
+        caja.innerHTML = graficoArea(reales, { formato, nombre: 'Valor real de tus inversiones', nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías', eje2: eje2r });
         return;
       }
     }
@@ -1837,7 +1848,8 @@ ${selectorVista('data-vista-inv')}</div>
     resumen.innerHTML = `${cabezaGanancia(puntos[0], ultimoP, formato, texto)}${lineaInflacion(ultimoP, formato)}
       <div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que valen</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pusiste</span>${hayInfl ? LEYENDA_INFLACION : ''}</div>
       ${avisosSerie}`;
-    caja.innerHTML = graficoArea(puntos, { formato, nombre: 'Lo que valen tus inversiones', nombre2: 'Lo que pusiste', nombre3: hayInfl ? 'Pusiste + inflación' : null });
+    const eje2 = ejeDolarInicial(s, mon, resumen);
+    caja.innerHTML = graficoArea(puntos, { formato, nombre: 'Lo que valen tus inversiones', nombre2: 'Lo que pusiste', nombre3: hayInfl ? 'Pusiste + inflación' : null, eje2 });
   }
 
   // ---------------------------------------------- detalle de una inversión
