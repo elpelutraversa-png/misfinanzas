@@ -1656,6 +1656,12 @@
     const fecha = document.createElement('span');
     fecha.textContent = p.f;
     tip.replaceChildren(valor, fecha);
+    if (g.op.eje2) {   // el mismo valor con el dólar del día inicial (la segunda escala del eje)
+      const otro = document.createElement('span');
+      otro.className = 'ga-tip-eje2';
+      otro.textContent = `Con el dólar del ${g.op.eje2.desde}: ${g.formato(p.v * g.op.eje2.factor)}`;
+      tip.append(otro);
+    }
     if (g.op.nombre2 && p.v2 !== null && p.v2 !== undefined) {
       const otro = document.createElement('span');
       otro.className = 'ga-tip-2';

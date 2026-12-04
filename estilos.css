@@ -1299,3 +1299,4 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
   border-radius: 999px; min-width: 46px; box-sizing: border-box; text-align: center; opacity: 1; margin-left: -6px; }
 .ga-eje-y.doble .ga-eje-tit b { background: var(--chip); color: var(--sec); }
 .ga-eje-y.doble .ga-eje-tit small { background: color-mix(in srgb, var(--graf-gastos, #5B8DEF) 18%, transparent); }
+.ga-tip .ga-tip-eje2 { color: var(--graf-gastos, #5B8DEF); font-weight: 600; }
