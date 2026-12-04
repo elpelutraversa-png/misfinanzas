@@ -315,6 +315,14 @@ svg { flex: none; }
 .cat-pista > div { height: 100%; background: var(--c); border-radius: 999px; min-width: 4px; }
 :root[data-tema="oscuro"] .cat-pista > div, .oscuro .cat-pista > div { background: color-mix(in srgb, var(--c) 70%, #fff); }
 :root[data-tema="oscuro"] .cat-pista, .oscuro .cat-pista { background: color-mix(in srgb, var(--c) 22%, transparent); }
+/* Mis inversiones con el mismo formato */
+.lista-inv.con-barras { gap: calc(14px * var(--dens)); padding-top: 2px; }
+.inv-barra .valor { font-weight: 600; white-space: nowrap; }
+.inv-barra-pie { display: flex; align-items: center; gap: 10px; }
+.inv-barra-pie .cat-pista { flex: 1 1 auto; }
+.inv-barra-pie .inv-peso { font-size: calc(12.5px * var(--letra)); color: var(--apagado); min-width: 5ch; text-align: right; font-variant-numeric: tabular-nums; }
+.inv-barra-pie > span[title]:not(.inv-peso) { display: inline-flex; }
+.inv-barra-pie .delta { font-size: calc(13px * var(--letra)); min-width: 9ch; justify-content: flex-end; font-variant-numeric: tabular-nums; }
 .lista-categorias .valor { text-align: right; font-weight: 600; white-space: nowrap; }
 
 /* -------------------------------------------------------- vencimientos */

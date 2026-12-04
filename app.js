@@ -212,7 +212,7 @@
       'c-categorias': ['En qué gastaste', `Tus gastos ${per} agrupados por categoría, de mayor a menor, con la parte del total que se llevó cada una.`],
       'c-vencimientos': ['Próximos vencimientos', 'Las próximas fechas a tener en cuenta: vencimientos de inversiones, cierres y pagos de tarjetas de crédito y cobros de ingresos fijos. El calendario completo está en Vencimientos.'],
       'c-ultimos': ['Últimos movimientos', `Los movimientos más recientes ${per}. El recuadro del monto dice qué es: verde un ingreso, rojo un gasto y gris un pase entre tus cuentas. Tocá uno para verlo completo.`],
-      'c-inversiones': ['Mis inversiones', 'Tus inversiones activas con lo que valen hoy y cuánto rindieron desde que las cargaste.'],
+      'c-inversiones': ['Mis inversiones', 'Tus inversiones activas con lo que valen hoy. La barra y el número gris (por ejemplo 34%) dicen qué parte del total de tus inversiones es cada una; el número en verde o rojo es cuánto rindió desde que la cargaste.'],
       'mov-tira': ['Totales de la lista', `Cuántos movimientos hay ${per}, cuánto suman los gastos y los ingresos, el balance (ingresos menos gastos) y cuántos llegaron del mail del banco y esperan que los revises. Si usás filtros o la búsqueda, los totales son de lo que queda a la vista.`],
       'mov-lista': ['Movimientos', `Todos tus movimientos ${per}, agrupados por día${vm ? '' : ' y por mes'}, con el balance de cada día al lado de la fecha. Tocá uno para ver el detalle a la derecha.`],
       'avisos-android': ['Avisos de Prex y BROU', 'La app lee las notificaciones de Prex y del BROU y anota sola cada compra, pago o transferencia, aunque la app esté cerrada. Lo que no entiende queda Por revisar. Las promociones y los códigos se ignoran. Si el mismo movimiento llega también por el mail del banco, no se duplica. Si Android dice "ajuste restringido", entrá a la info de la app, tocá los tres puntos de arriba y "Permitir ajustes restringidos", y después volvé a dar el permiso.'],
@@ -224,7 +224,7 @@
       'inv-evo': ['Evolución de tus inversiones', 'Cuánto valían todas tus inversiones juntas cada día, calculado con las cotizaciones de ese día (dólar, UI, acciones y cripto). La línea punteada es lo que pusiste de tu bolsillo; la distancia entre las dos es lo que ganaste. Con "Real" se saca el efecto de la inflación (todo pasado a pesos de hoy con la UI): la línea punteada recta es lo que pagaste, la verde lo que vale de verdad y la naranja lo que tendrías si no lo invertías (plata guardada que la inflación va comiendo). Con "Nominal" ves los montos de cada día y la naranja es lo que pusiste más la inflación. Pasá el mouse por la gráfica para ver cada día.'],
       'cot-lista': ['Cotizaciones', 'El valor de hoy del dólar, la Unidad Indexada y las acciones, ETF y cripto de tus inversiones. La flechita compara con el día anterior guardado. Tocá una para ver su gráfica.'],
       'cot-grafico': ['Gráfica de la cotización', 'Cómo cambió el valor en el período elegido arriba. Arriba de la gráfica ves cuánto subió o bajó. Pasá el mouse (o usá las flechas del teclado) para ver el valor de cada día. La historia se baja de internet la primera vez y queda guardada en tu computadora.'],
-      'inv-dist': ['Distribución', 'Cómo está repartida la plata que tenés invertida, por tipo de inversión.'],
+      'inv-dist': ['Distribución', 'Cómo está repartida la plata que tenés invertida, por tipo de inversión: la barra y el porcentaje dicen qué parte del total está en cada tipo.'],
       'inv-tabla': ['Tus inversiones', 'Cada inversión con lo que pusiste, lo que vale hoy, cuánto rindió y cuándo vence.'],
       'inv-avisos': ['Vencimientos y avisos', 'Las inversiones que vencen pronto. Podés elegir de cuáles querés que te avise la app en el Resumen.'],
       vencimientos: ['Vencimientos', 'Todas las fechas por venir, en orden: inversiones que vencen, cierres y pagos de tarjetas de crédito y cobros de ingresos fijos.'],
@@ -887,7 +887,7 @@
     categorias: { clase: 'tarjeta grid filas-1', titulo: 't-cat', ayuda: 'c-categorias', nombre: () => 'En qué gastaste', min: [330, 260], lista: '.lista-categorias' },
     vencimientos: { clase: 'tarjeta grid filas-2', titulo: 't-venc', ayuda: 'c-vencimientos', nombre: () => 'Próximos vencimientos', min: [330, 280], lista: '.lista-vence' },
     ultimos: { clase: 'tarjeta grid filas-1', titulo: 't-mov', ayuda: 'c-ultimos', nombre: () => 'Últimos movimientos', min: [400, 340], lista: '.tabla-caja' },
-    inversiones: { clase: 'tarjeta grid filas-3', titulo: 't-inv', ayuda: 'c-inversiones', nombre: () => 'Mis inversiones', min: [330, 290], lista: '.lista-inv' },
+    inversiones: { clase: 'tarjeta grid filas-1', titulo: 't-inv', ayuda: 'c-inversiones', nombre: () => 'Mis inversiones', min: [330, 290], lista: '.lista-inv' },
   };
   const ORDEN_RESUMEN = Object.keys(RECUADROS);
   // La disposición original: arriba los cinco números, después la gráfica, categorías y vencimientos,
@@ -1229,16 +1229,16 @@
   function tarjetaMisInversiones(inv, cap = Infinity) {
     const cabeza = `<div class="tarjeta-cabeza"><h2 id="t-inv">Mis inversiones</h2><a class="enlace" href="#/inversiones">Ver detalle</a></div>`;
     if (!inv.totales.cantidad) {
-      return cabeza + '<span></span>' + vacio('tendencia', 'Sin inversiones todavía', 'Cargá tus plazos fijos, letras, bonos, ETFs o cripto y seguí cuánto rinden.',
+      return cabeza + vacio('tendencia', 'Sin inversiones todavía', 'Cargá tus plazos fijos, letras, bonos, ETFs o cripto y seguí cuánto rinden.',
         `<button type="button" class="boton" data-accion="nueva-inv">${svg('mas', 19, 2.2)}Agregar inversión</button>`);
     }
-    const barra = inv.distribucion.map((d) => `<div title="${esc(d.grupo)} · ${esc(porcentaje(d.pct, false, 1))}" style="flex:0 0 ${d.pct}%;background:${d.color}"></div>`).join('');
-    const filas = inv.items.slice(0, Number.isFinite(cap) ? cap : undefined).map((i) => `<div class="inv-fila"><span class="swatch" style="background:${i.color}"></span>
-      <div class="texto"><span>${esc(i.nombre)}</span><span>${esc(dinero(i.valor_actual, i.moneda_valor))}</span></div>
-      ${delta(i.rend_pct, porcentaje(Math.abs(i.rend_pct), false))}</div>`).join('');
-    return `${cabeza}<div class="pila-chica"><div class="dist-barra" aria-hidden="true">${barra}</div>
-      </div>
-      <div class="lista-inv">${filas}</div>`;
+    // igual que "En qué gastaste": nombre y monto arriba, una barra finita abajo con el color de su tipo
+    // (lo que pesa en el total) y, a la derecha de la barra, cuánto rindió
+    const filas = inv.items.slice(0, Number.isFinite(cap) ? cap : undefined).map((i) => `<div class="cat-fila inv-barra" style="--c:${i.color}">
+      <div class="cat-linea"><span class="nombre" title="${esc(i.nombre)}">${esc(i.nombre)}</span><span class="valor">${esc(dinero(i.valor_actual, i.moneda_valor, { redondo: Math.abs(i.valor_actual) >= 1000 }))}</span></div>
+      <div class="inv-barra-pie"><div class="cat-pista" aria-hidden="true" title="${esc(porcentaje(i.peso_pct || 0, false, 1))} de tus inversiones"><div style="width:${Math.max(1, i.peso_pct || 0).toFixed(1)}%"></div></div>
+        <span class="inv-peso" title="Parte del total de tus inversiones">${esc(porcentaje(i.peso_pct || 0, false, 0))}</span><span title="Cuánto rindió">${delta(i.rend_pct, porcentaje(i.rend_pct, true))}</span></div></div>`).join('');
+    return `${cabeza}<div class="lista-inv con-barras">${filas}</div>`;
   }
 
   // ========================================================== MOVIMIENTOS
@@ -1488,7 +1488,7 @@
       </div>
       <div class="fila4">
         <section class="tarjeta grid filas-3 span3 con-ayuda" aria-labelledby="t-evo" style="gap:12px">${tarjetaEvolucion(d, cv, mon)}${ayuda('inv-evo')}</section>
-        <section class="tarjeta grid filas-4 con-ayuda" aria-labelledby="t-dist" style="gap:18px">${tarjetaDistribucion(d, cv, mon)}${ayuda('inv-dist')}</section>
+        <section class="tarjeta grid filas-2 con-ayuda" aria-labelledby="t-dist" style="gap:18px">${tarjetaDistribucion(d, cv, mon)}${ayuda('inv-dist')}</section>
       </div>
       <div class="fila4">
         <section class="tarjeta sin-relleno span3 con-ayuda" aria-labelledby="t-tabla" style="display:grid;grid-template-rows:auto minmax(0,1fr)">${tablaInversiones(d)}${ayuda('inv-tabla')}</section>
@@ -1934,10 +1934,13 @@ ${selectorVista('data-vista-inv')}</div>
 
   function tarjetaDistribucion(d, cv, mon) {
     const cabeza = `<div class="tarjeta-titulos"><h2 id="t-dist" style="margin:0;font-size:calc(17px * var(--letra));font-weight:600">Dónde está tu dinero</h2></div>`;
-    if (!d.distribucion.length) return cabeza + '<span></span>' + vacio('torta', 'Sin datos', 'Agregá inversiones para ver cómo se reparte tu dinero.') + '<span></span>';
-    const barra = d.distribucion.map((g) => `<div title="${esc(g.grupo)} · ${esc(porcentaje(g.pct, false, 1))}" style="flex:0 0 calc(${g.pct}% - 2px);background:${g.color}"></div>`).join('');
-    const leyenda = d.distribucion.map((g) => `<span class="swatch" style="background:${g.color}" aria-hidden="true"></span><span>${esc(g.grupo)}</span><span class="pct">${esc(porcentaje(g.pct, false, 1))}</span><span class="valor">${esc(dinero(cv(g.valor_usd), mon, { redondo: true }))}</span>`).join('');
-    return `${cabeza}<div class="dist-barra" style="height:18px" aria-hidden="true">${barra}</div><div class="leyenda">${leyenda}</div>`;
+    if (!d.distribucion.length) return cabeza + vacio('torta', 'Sin datos', 'Agregá inversiones para ver cómo se reparte tu dinero.');
+    // mismo formato que "En qué gastaste": tipo y monto arriba, barra finita de su color abajo con el porcentaje
+    const filas = d.distribucion.map((g) => `<div class="cat-fila inv-barra" style="--c:${g.color}">
+      <div class="cat-linea"><span class="nombre">${esc(g.grupo)}</span><span class="valor">${esc(dinero(cv(g.valor_usd), mon, { redondo: true }))}</span></div>
+      <div class="inv-barra-pie"><div class="cat-pista" aria-hidden="true"><div style="width:${Math.max(1, g.pct).toFixed(1)}%"></div></div>
+        <span class="inv-peso">${esc(porcentaje(g.pct, false, 1))}</span></div></div>`).join('');
+    return `${cabeza}<div class="lista-inv con-barras">${filas}</div>`;
   }
 
   function detalleInversion(i) {
