@@ -204,6 +204,7 @@
     return {
       'k-gastado': ['Gastado', `La suma de todos tus gastos ${per}. Los pases entre tus cuentas no cuentan como gasto. Lo que gastaste en dólares se pasa a pesos con la cotización del día.${vm ? ' Si tenés un presupuesto, abajo ves cuánto te queda.' : ' El promedio por mes usa solo los meses en los que cargaste algo.'}`],
       'k-ingresos': ['Ingresos', `Todo lo que cobraste ${per}: sueldo, ventas, devoluciones. Incluye los ingresos fijos que la app carga sola el día de cobro.${vm ? ' Si todavía te falta cobrar uno fijo, te dice cuándo llega.' : ''}`],
+      'k-total': ['Total de todo', 'Todo lo que tenés según la app, sin importar el mes o año que elegiste: todo lo que entró menos todo lo que gastaste desde tu primer movimiento hasta hoy, más lo que valen hoy tus inversiones. Los dólares se pasan a pesos con el dólar de hoy. No sabe con cuánta plata empezaste antes de usar la app, así que no es exactamente el saldo de tus cuentas.'],
       'k-neto': ['Neto', `Lo que cobraste menos lo que gastaste ${per}. En verde si te sobró plata y en rojo si gastaste de más. No es el saldo de tu cuenta: es solo lo que entró y salió en ese tiempo.`],
       'k-inversiones': ['Inversiones', 'Cuánto valen hoy todas tus inversiones juntas, en dólares, con la última cotización que bajó la app. Abajo ves cuánto subieron o bajaron.'],
       'k-vencimiento': ['Próximo vencimiento', 'La fecha importante más cercana: que vence un plazo fijo u otra inversión, que cierra o hay que pagar una tarjeta de crédito, o que cobrás un ingreso fijo.'],
@@ -217,10 +218,10 @@
       'avisos-android': ['Avisos de Prex y BROU', 'La app lee las notificaciones de Prex y del BROU y anota sola cada compra, pago o transferencia, aunque la app esté cerrada. Lo que no entiende queda Por revisar. Las promociones y los códigos se ignoran. Si el mismo movimiento llega también por el mail del banco, no se duplica. Si Android dice "ajuste restringido", entrá a la info de la app, tocá los tres puntos de arriba y "Permitir ajustes restringidos", y después volvé a dar el permiso.'],
       'mov-detalle': ['Detalle del movimiento', 'Todo sobre el movimiento elegido: cómo llegó (a mano, del mail del banco o como ingreso fijo), su categoría, medio de pago y fecha. Desde acá lo podés corregir, confirmar o borrar.'],
       'inv-total': ['Valor total', 'Lo que valen hoy todas tus inversiones activas juntas, con la última cotización de cada una.'],
-      'inv-ganancia': ['Ganancia total', 'Cuánto ganaste o perdiste desde que hiciste cada inversión hasta hoy, en dinero y en porcentaje sobre lo que pusiste.'],
+      'inv-ganancia': ['Ganancia total', 'Cuánto ganaste o perdiste desde que hiciste cada inversión hasta hoy, en dinero y en porcentaje sobre lo que pusiste. Al lado, cuánto le ganás (o te gana) la inflación: se compara lo que valen hoy con lo que pusiste en pesos actualizado por la Unidad Indexada del BCU.'],
       'inv-mes': ['Este mes', 'Cuánto cambió el valor de tus inversiones en lo que va del mes.'],
       'inv-venc': ['Próximo vencimiento', 'La próxima inversión que vence (por ejemplo, un plazo fijo), cuándo y cuánto vas a cobrar.'],
-      'inv-evo': ['Evolución de tus inversiones', 'Cuánto valían todas tus inversiones juntas cada día, calculado con las cotizaciones de ese día (dólar, UI, acciones y cripto). La línea punteada es lo que pusiste de tu bolsillo; la distancia entre las dos es lo que ganaste. Pasá el mouse por la gráfica para ver cada día.'],
+      'inv-evo': ['Evolución de tus inversiones', 'Cuánto valían todas tus inversiones juntas cada día, calculado con las cotizaciones de ese día (dólar, UI, acciones y cripto). La línea punteada es lo que pusiste de tu bolsillo; la distancia entre las dos es lo que ganaste. Con "Real" se saca el efecto de la inflación (todo pasado a pesos de hoy con la UI): la línea punteada recta es lo que pagaste, la verde lo que vale de verdad y la naranja lo que tendrías si no lo invertías (plata guardada que la inflación va comiendo). Con "Nominal" ves los montos de cada día y la naranja es lo que pusiste más la inflación. Pasá el mouse por la gráfica para ver cada día.'],
       'cot-lista': ['Cotizaciones', 'El valor de hoy del dólar, la Unidad Indexada y las acciones, ETF y cripto de tus inversiones. La flechita compara con el día anterior guardado. Tocá una para ver su gráfica.'],
       'cot-grafico': ['Gráfica de la cotización', 'Cómo cambió el valor en el período elegido arriba. Arriba de la gráfica ves cuánto subió o bajó. Pasá el mouse (o usá las flechas del teclado) para ver el valor de cada día. La historia se baja de internet la primera vez y queda guardada en tu computadora.'],
       'inv-dist': ['Distribución', 'Cómo está repartida la plata que tenés invertida, por tipo de inversión.'],
@@ -777,6 +778,12 @@
       const netoAnt = mesAnt.ingresos - mesAnt.gastos;
       lineasNeto.push(`<span>En ${esc(nombreMesAnt)}: ${esc(dinero(cv(netoAnt), mon, { signo: true, redondo: true }))}</span>`);
     }
+    // KPI total de todo (no depende del período)
+    const tt = r.total_todo || { total: 0, movimientos: 0, inversiones: 0, cantidad_inversiones: 0 };
+    const claseTotal = Math.abs(tt.total) < 0.5 ? '' : tt.total > 0 ? ' positivo' : ' negativo';
+    const pieTotal = `<span>Ingresos − gastos: <strong>${esc(dinero(cv(tt.movimientos), mon, { signo: true, redondo: true }))}</strong></span>`
+      + (tt.cantidad_inversiones ? `<span>Inversiones hoy: <strong>${esc(dinero(cv(tt.inversiones), mon, { redondo: true }))}</strong></span>` : '')
+      + (tt.sin_tasa ? '<span class="texto-apagado">Falta el dólar de hoy: los dólares no se sumaron</span>' : '');
     // KPI inversiones
     const inv = r.inversiones;
     let valorInv, pieInv;
@@ -804,6 +811,9 @@
     // ---- recuadros: se mueven, se estiran y se ocultan con "Personalizar"
     const editando = Boolean(E.editandoResumen && E.borradorResumen);
     E.cuerposResumen = {
+      'kpi-total': () => `<span class="kpi-etiqueta">Total de todo <span class="texto-apagado" style="font-weight:400">· siempre</span></span>
+          <span class="kpi-valor${claseTotal}">${esc(dinero(cv(tt.total), mon, { redondo: true }))}</span>
+          <div class="kpi-pie">${pieTotal}</div>`,
       'kpi-gastado': () => `<span class="kpi-etiqueta">${esc(etqGasto)}</span>
           <span class="kpi-valor">${esc(dinero(cv(r.gastos), mon, { redondo: true }))}</span>
           <div class="kpi-pie">${pieGasto}</div>`,
@@ -867,6 +877,7 @@
   // --------------------------------------------------- Resumen: los recuadros
   // min: ancho y alto mínimos en píxeles (con la letra normal) para que todo se lea bien.
   const RECUADROS = {
+    'kpi-total': { kpi: true, ayuda: 'k-total', nombre: () => 'Total de todo', min: [240, 196] },
     'kpi-gastado': { kpi: true, ayuda: 'k-gastado', nombre: () => 'Gastado', min: [240, 196] },
     'kpi-ingresos': { kpi: true, ayuda: 'k-ingresos', nombre: () => 'Ingresos', min: [240, 196] },
     'kpi-neto': { kpi: true, ayuda: 'k-neto', nombre: () => (E.vista === 'mes' ? 'Neto del mes' : 'Neto del período'), min: [240, 196] },
@@ -882,20 +893,25 @@
   // La disposición original: arriba los cinco números, después la gráfica, categorías y vencimientos,
   // y abajo los últimos movimientos y las inversiones. Se arma según el tamaño de la pantalla.
   const GRUPOS_RESUMEN = [
-    { items: ORDEN_RESUMEN.slice(0, 5).map((id) => [id, 12]), peso: 0, parejo: true },
+    { items: ORDEN_RESUMEN.slice(0, 6).map((id) => [id, 10]), peso: 0, parejo: true },
     { items: [['grafica', 30], ['categorias', 15], ['vencimientos', 15]], peso: 1 },
     { items: [['ultimos', 45], ['inversiones', 15]], peso: 1.25 },
   ];
   const porLugar = (a, b) => a.y - b.y || a.x - b.x;
   // En el celular los recuadros van uno abajo del otro: solo se elige el orden y cuáles se ven.
   const esCelular = () => window.matchMedia('(max-width: 760px)').matches;
-  const RESUMEN_CELULAR = [['kpi-neto', true], ['kpi-gastado', true], ['kpi-ingresos', true], ['ultimos', true], ['vencimientos', true],
+  const RESUMEN_CELULAR = [['kpi-total', true], ['kpi-neto', true], ['kpi-gastado', true], ['kpi-ingresos', true], ['ultimos', true], ['vencimientos', true],
     ['categorias', true], ['grafica', true], ['kpi-inversiones', false], ['kpi-vencimiento', false], ['inversiones', false]];
   function cuadrosCelular() {
     const guardado = configActiva().resumenCelular;
     if (!Array.isArray(guardado)) return RESUMEN_CELULAR.map(([id, visible]) => ({ id, visible }));
     const lista = guardado.filter((c) => RECUADROS[c.id]).map((c) => ({ id: c.id, visible: !!c.visible }));
     RESUMEN_CELULAR.forEach(([id]) => { if (!lista.some((c) => c.id === id)) lista.push({ id, visible: false }); });
+    // recuadro nuevo (2.4.4): arriba de todo aunque el orden ya estuviera personalizado
+    if (!guardado.some((c) => c.id === 'kpi-total')) {
+      lista.splice(lista.findIndex((c) => c.id === 'kpi-total'), 1);
+      lista.unshift({ id: 'kpi-total', visible: true });
+    }
     return lista;
   }
   function abrirPersonalizarCelular() {
@@ -1456,7 +1472,7 @@
         <section class="kpi con-ayuda" aria-label="Ganancia total">${ayuda('inv-ganancia')}
           <span class="kpi-etiqueta">Ganancia total</span>
           <span class="kpi-valor">${esc(dinero(cv(t.ganancia_usd), mon, { signo: true, redondo: true }))}</span>
-          <div class="kpi-pie"><span>${delta(t.rend_pct, porcentaje(t.rend_pct, true) + ' desde que invertiste')}</span></div>
+          <div class="kpi-pie"><span>${delta(t.rend_pct, porcentaje(t.rend_pct, true) + ' desde que invertiste')}<span id="kpi-real"></span></span></div>
         </section>
         <section class="kpi con-ayuda" aria-label="Este mes">${ayuda('inv-mes')}
           <span class="kpi-etiqueta">Este mes</span>
@@ -1548,6 +1564,7 @@
     const formato = op.formato || ((v) => numeroTexto(v, 2));
     const valores = puntos.map((p) => p.v);
     const todos = valores.concat(op.nombre2 ? puntos.map((p) => p.v2).filter((v) => v !== null && v !== undefined) : [],
+      op.nombre3 ? puntos.map((p) => p.v3).filter((v) => v !== null && v !== undefined) : [],
       op.previo !== null && op.previo !== undefined ? [op.previo] : []);
     let min = Math.min(...todos);
     let max = Math.max(...todos);
@@ -1568,6 +1585,9 @@
     const ruta = (cual) => puntos.map((p, i) => `${i ? 'L' : 'M'}${xs[i].toFixed(2)},${Y(cual(p)).toFixed(2)}`).join('');
     const linea = ruta((p) => p.v);
     const linea2 = op.nombre2 ? ruta((p) => (p.v2 === null || p.v2 === undefined ? p.v : p.v2)) : '';
+    const con3 = puntos.filter((p) => p.v3 !== null && p.v3 !== undefined);
+    const linea3 = op.nombre3 && con3.length > 1
+      ? puntos.map((p, i) => [p, i]).filter(([p]) => p.v3 !== null && p.v3 !== undefined).map(([p, i], k) => `${k ? 'L' : 'M'}${xs[i].toFixed(2)},${Y(p.v3).toFixed(2)}`).join('') : '';
     const referencia = op.previo !== null && op.previo !== undefined ? op.previo : valores[0];
     const sube = valores[n - 1] >= referencia;
     const marcas = [];
@@ -1600,6 +1620,7 @@
             ${op.previo !== null && op.previo !== undefined ? `<line class="ga-previo" x1="0" x2="1000" y1="${Y(op.previo).toFixed(2)}" y2="${Y(op.previo).toFixed(2)}" vector-effect="non-scaling-stroke"/>` : ''}
             <path d="${linea}L1000,1000L0,1000Z" fill="url(#${id}-g)"/>
             ${linea2 ? `<path class="ga-linea2" d="${linea2}" vector-effect="non-scaling-stroke"/>` : ''}
+            ${linea3 ? `<path class="ga-linea3" d="${linea3}" vector-effect="non-scaling-stroke"/>` : ''}
             <path class="ga-linea" d="${linea}" vector-effect="non-scaling-stroke"/>
           </svg>
           <div class="ga-eje-y" aria-hidden="true">${marcas.map((v) => `<span style="top:${(Y(v) / 10).toFixed(2)}%">${esc(formatoEje(v))}</span>`).join('')}</div>
@@ -1638,6 +1659,12 @@
       const otro = document.createElement('span');
       otro.className = 'ga-tip-2';
       otro.textContent = `${g.op.nombre2}: ${g.formato(p.v2)}`;
+      tip.append(otro);
+    }
+    if (g.op.nombre3 && p.v3 !== null && p.v3 !== undefined) {
+      const otro = document.createElement('span');
+      otro.className = 'ga-tip-3';
+      otro.textContent = `${g.op.nombre3}: ${g.formato(p.v3)}`;
       tip.append(otro);
     }
     tip.hidden = false;
@@ -1706,14 +1733,56 @@
         <span class="serie-cambio ${sube ? 'sube' : 'baja'}">${sube ? FLECHA_SUBE : FLECHA_BAJA}${esc(formato(Math.abs(ganancia)))}${pct !== null ? ` (${esc(porcentaje(pct, true, 2))})` : ''}
           <span class="texto-apagado">de ${sube ? 'ganancia' : 'pérdida'} ${esc(texto)}${aportes > 0.5 ? `, sin contar los ${esc(formato(aportes))} que agregaste` : ''}</span></span></div>`;
   }
+  // Lo que valen hoy contra lo que pusiste actualizado por la inflación (UI del BCU)
+  function lineaInflacion(p1, formato) {
+    if (!p1 || p1.v3 === null || p1.v3 === undefined || !(p1.v3 > 0)) return '';
+    const real = p1.v - p1.v3;
+    const pct = (p1.v / p1.v3 - 1) * 100;
+    const gana = real >= 0;
+    return `<span class="serie-cambio ${gana ? 'sube' : 'baja'}">${gana ? FLECHA_SUBE : FLECHA_BAJA}${esc(formato(Math.abs(real)))} (${esc(porcentaje(pct, true, 2))})
+      <span class="texto-apagado">${gana ? 'por encima' : 'por debajo'} de la inflación desde que invertiste</span></span>`;
+  }
+  const LEYENDA_INFLACION = '<span><span class="trazo punteado-infl" aria-hidden="true"></span>Lo que pusiste + inflación</span>';
+  // Vista "Real": todo pasado a pesos de un mismo día con la UI (o sea, sin el efecto de la inflación)
+  function leerVistaInv() { try { return localStorage.getItem('mf-vista-inv') || 'real'; } catch (e) { return 'real'; } }
+  function guardarVistaInv(v) { E.vistaInv = v; try { localStorage.setItem('mf-vista-inv', v); } catch (e) { /* sin almacenamiento */ } }
+  function selectorVista(attr) {
+    const v = E.vistaInv || (E.vistaInv = leerVistaInv());
+    return `<div class="segmentado chico vista-inv" role="group" aria-label="Cómo ver la gráfica">
+      <button type="button" ${attr}="real" aria-pressed="${v === 'real'}" title="Sin el efecto de la inflación">Real</button><button type="button" ${attr}="nominal" aria-pressed="${v !== 'real'}" title="Con los precios de cada día">Nominal</button></div>`;
+  }
+  // crudos: [fecha, vale, pusiste, tasa, pusiste+inflación, UI del día, sin invertir]
+  function puntosReales(crudos, aPesos, refUi, divisor) {
+    return crudos.filter((p) => p[4] !== null && p[4] !== undefined && p[5]).map(([f, v, , tasa, infl, ui, guard]) => {
+      const k = refUi / ui / divisor;
+      const pv = aPesos(v, tasa);
+      const pi = aPesos(infl, tasa);
+      const pg = aPesos(guard, tasa);
+      if (pv === null || pi === null || pg === null) return null;
+      return { t: tiempoDe(f), v: pv * k, v2: pi * k, v3: pg * k, f: textoPunto(f) };
+    }).filter(Boolean);
+  }
+  const LEYENDA_REAL = (vale) => `<div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>${vale}</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pagaste</span><span><span class="trazo punteado-infl" aria-hidden="true"></span>Si no lo invertías</span></div>`;
+  function cabezaReal(p1, formato, base) {
+    const gana = p1.v - p1.v2;
+    const pct = p1.v2 ? (gana / p1.v2) * 100 : null;
+    const pierde = p1.v3 - p1.v2;
+    const pctSin = p1.v2 ? (pierde / p1.v2) * 100 : null;
+    return `<div class="serie-cabeza"><span class="serie-valor">${esc(formato(p1.v))}</span>
+        <span class="serie-cambio ${gana >= 0 ? 'sube' : 'baja'}">${gana >= 0 ? FLECHA_SUBE : FLECHA_BAJA}${esc(formato(Math.abs(gana)))}${pct !== null ? ` (${esc(porcentaje(pct, true, 2))})` : ''}
+          <span class="texto-apagado">de ${gana >= 0 ? 'ganancia' : 'pérdida'} real, ya descontada la inflación</span></span>
+        <span class="serie-cambio ${pierde >= 0 ? 'sube' : 'baja'}">${pierde >= 0 ? FLECHA_SUBE : FLECHA_BAJA}${esc(formato(Math.abs(pierde)))}${pctSin !== null ? ` (${esc(porcentaje(pctSin, true, 2))})` : ''}
+          <span class="texto-apagado">si no lo hubieras invertido</span></span>
+        <span class="texto-apagado serie-base">${esc(base)}</span></div>`;
+  }
   function cargandoGrafico(texto) {
     return `<div class="ga-cargando" role="status"><span class="girando" aria-hidden="true"></span>${esc(texto || 'Armando la gráfica…')}</div>`;
   }
 
   // ---------------------------------------------- evolución de las inversiones
   function tarjetaEvolucion(d, cv, mon) {
-    return `<div class="tarjeta-cabeza" style="align-items:center"><div class="tarjeta-titulos"><h2 id="t-evo">Evolución de tus inversiones</h2>
-</div>
+    return `<div class="tarjeta-cabeza" style="align-items:center"><div class="tarjeta-titulos evo-titulos"><h2 id="t-evo">Evolución de tus inversiones</h2>
+${selectorVista('data-vista-inv')}</div>
         ${selectorRango('data-rango-inv', E.rangoInv, ['1M', '6M', 'AA', '1A', '5A', 'MAX'], 'Período de la evolución')}</div>
       <div id="evo-resumen"></div>
       <div class="evo-plot" id="evo-grafico">${cargandoGrafico('Armando la evolución con las cotizaciones de cada día…')}</div>`;
@@ -1733,21 +1802,41 @@
     if (!vigente(id) || rango !== E.rangoInv || !document.getElementById('evo-grafico')) return;
     const mon = E.monedaInv;
     const conv = (v, tasa) => (mon === 'UYU' ? (tasa ? v * tasa : null) : v);
-    const puntos = s.puntos.map(([f, v, a, tasa]) => ({ t: tiempoDe(f), v: conv(v, tasa), v2: conv(a, tasa), f: textoPunto(f) }))
+    const puntos = s.puntos.map(([f, v, a, tasa, infl]) => ({ t: tiempoDe(f), v: conv(v, tasa), v2: conv(a, tasa), v3: infl === null || infl === undefined ? null : conv(infl, tasa), f: textoPunto(f) }))
       .filter((p) => p.v !== null);
     const formato = (v) => dinero(v, mon, { redondo: Math.abs(v) >= 1000 });
     const resumen = document.getElementById('evo-resumen');
+    const crudoFin = s.puntos[s.puntos.length - 1];
+    const kpiReal = document.getElementById('kpi-real');
+    if (kpiReal && crudoFin && crudoFin[4] > 0) {
+      const pct = (crudoFin[1] / crudoFin[4] - 1) * 100;
+      kpiReal.innerHTML = delta(pct, porcentaje(pct, true, 1) + ' vs. inflación');
+    }
+    const avisosSerie = `${s.aviso ? `<span class="aviso-color">${svg('alerta', 16)}${esc(s.aviso)}</span>` : ''}
+      ${s.aproximado && s.aproximado.length ? `<span class="aviso-color">${svg('alerta', 16)}Sin historia de precios de ${esc(s.aproximado.join(', '))}: se usó el precio de hoy.</span>` : ''}`;
+    if ((E.vistaInv || leerVistaInv()) === 'real') {
+      const conUi = s.puntos.filter((p) => p[5]);
+      const fin = conUi[conUi.length - 1];
+      const reales = fin ? puntosReales(s.puntos, (x, tasa) => (tasa ? x * tasa : null), fin[5], mon === 'USD' ? fin[3] : 1) : [];
+      if (reales.length >= 2) {
+        resumen.innerHTML = cabezaReal(reales[reales.length - 1], formato, mon === 'USD' ? 'En dólares de hoy, sin el efecto de la inflación (se pasa todo a pesos de hoy con la UI)' : 'En pesos de hoy, sin el efecto de la inflación (con la UI)')
+          + LEYENDA_REAL('Lo que valen') + avisosSerie;
+        caja.innerHTML = graficoArea(reales, { formato, nombre: 'Valor real de tus inversiones', nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías' });
+        return;
+      }
+    }
     if (puntos.length < 2) {
       resumen.innerHTML = '';
       caja.innerHTML = vacio('tendencia', 'Todavía no hay historia', 'Cuando tus inversiones tengan más de un día, acá vas a ver cómo evolucionan.');
       return;
     }
     const texto = rango === 'MAX' ? `desde el ${fechaCorta(s.puntos[0][0], true)}` : RANGOS_TXT[rango][1];
-    resumen.innerHTML = `${cabezaGanancia(puntos[0], puntos[puntos.length - 1], formato, texto)}
-      <div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que valen</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pusiste</span></div>
-      ${s.aviso ? `<span class="aviso-color">${svg('alerta', 16)}${esc(s.aviso)}</span>` : ''}
-      ${s.aproximado && s.aproximado.length ? `<span class="aviso-color">${svg('alerta', 16)}Sin historia de precios de ${esc(s.aproximado.join(', '))}: se usó el precio de hoy.</span>` : ''}`;
-    caja.innerHTML = graficoArea(puntos, { formato, nombre: 'Lo que valen tus inversiones', nombre2: 'Lo que pusiste' });
+    const ultimoP = puntos[puntos.length - 1];
+    const hayInfl = ultimoP.v3 !== null && ultimoP.v3 !== undefined;
+    resumen.innerHTML = `${cabezaGanancia(puntos[0], ultimoP, formato, texto)}${lineaInflacion(ultimoP, formato)}
+      <div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que valen</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pusiste</span>${hayInfl ? LEYENDA_INFLACION : ''}</div>
+      ${avisosSerie}`;
+    caja.innerHTML = graficoArea(puntos, { formato, nombre: 'Lo que valen tus inversiones', nombre2: 'Lo que pusiste', nombre3: hayInfl ? 'Pusiste + inflación' : null });
   }
 
   // ---------------------------------------------- detalle de una inversión
@@ -1755,7 +1844,7 @@
     const mon = inv.moneda_valor;
     const formato = (v) => dinero(v, mon);
     const datos = [
-      ['Pusiste', dinero(inv.monto_invertido, inv.tipo === 'ui' ? 'UYU' : inv.moneda)],
+      ['Pusiste', inv.moneda_original === 'UI' ? `${numeroTexto(inv.cantidad_ui, 2)} UI (${dinero(inv.invertido_moneda, mon)})` : dinero(inv.invertido_moneda !== undefined ? inv.invertido_moneda : inv.monto_invertido, mon)],
       ['Vale hoy', dinero(inv.valor_actual, mon)],
       ['Ganancia', `${dinero(inv.ganancia, mon, { signo: true })} (${porcentaje(inv.rend_pct, true)})`],
       ['Desde', fechaCorta(inv.fecha_inicio, true)],
@@ -1768,7 +1857,7 @@
     abrirModal({
       titulo: inv.nombre, clase: 'grafico',
       cuerpo: `<div class="inv-detalle">
-          <div class="inv-detalle-cabeza"><div id="det-resumen"></div>${selectorRango('data-rango-det', rango, ['1M', '6M', 'AA', '1A', '5A', 'MAX'], 'Período')}</div>
+          <div class="inv-detalle-cabeza"><div id="det-resumen"></div><div class="det-controles">${selectorVista('data-vista-det')}${selectorRango('data-rango-det', rango, ['1M', '6M', 'AA', '1A', '5A', 'MAX'], 'Período')}</div></div>
           <div class="det-plot" id="det-grafico">${cargandoGrafico()}</div>
           <dl class="datos-inv">${datos.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
         </div>`,
@@ -1787,19 +1876,41 @@
             return;
           }
           if (!modal || modal.form !== form || pedido !== rango) return;
-          const puntos = s.puntos.map(([f, v, a]) => ({ t: tiempoDe(f), v, v2: a, f: textoPunto(f) }));
+          const puntos = s.puntos.map(([f, v, a, , infl]) => ({ t: tiempoDe(f), v, v2: a, v3: infl === undefined ? null : infl, f: textoPunto(f) }));
           const resumen = form.querySelector('#det-resumen');
           if (puntos.length < 2) {
             resumen.innerHTML = '';
             caja.innerHTML = vacio('tendencia', 'Todavía no hay historia', 'La inversión es de hoy: mañana ya vas a ver cómo evoluciona.');
             return;
           }
+          const base = s.bases && s.bases[String(inv.id)];
+          if ((E.vistaInv || leerVistaInv()) === 'real' && base) {
+            const monS = s.moneda;
+            const reales = puntosReales(s.puntos, (x, tasa) => (monS === 'USD' ? (tasa ? x * tasa : null) : x), base[1], 1);
+            if (reales.length >= 2) {
+              const fPesos = (v) => dinero(v, 'UYU');
+              resumen.innerHTML = cabezaReal(reales[reales.length - 1], fPesos, `En pesos del ${fechaCorta(inv.fecha_inicio, true)} (el día que invertiste), sin el efecto de la inflación`)
+                + LEYENDA_REAL('Lo que vale') + (s.aviso ? `<span class="aviso-color">${svg('alerta', 16)}${esc(s.aviso)}</span>` : '');
+              caja.innerHTML = graficoArea(reales, { formato: fPesos, nombre: `Valor real de ${inv.nombre}`, nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías' });
+              return;
+            }
+          }
           const texto = pedido === 'MAX' ? `desde el ${fechaCorta(s.puntos[0][0], true)}` : RANGOS_TXT[pedido][1];
-          resumen.innerHTML = cabezaSerie(puntos[puntos.length - 1].v, puntos[0].v, formato, texto)
+          const ultimoP = puntos[puntos.length - 1];
+          const hayInfl = ultimoP.v3 !== null && ultimoP.v3 !== undefined;
+          resumen.innerHTML = cabezaSerie(ultimoP.v, puntos[0].v, formato, texto) + lineaInflacion(ultimoP, formato)
+            + (hayInfl ? `<div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que vale</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pusiste</span>${LEYENDA_INFLACION}</div>` : '')
             + (s.aviso ? `<span class="aviso-color">${svg('alerta', 16)}${esc(s.aviso)}</span>` : '');
-          caja.innerHTML = graficoArea(puntos, { formato, nombre: inv.nombre, nombre2: 'Lo que pusiste' });
+          caja.innerHTML = graficoArea(puntos, { formato, nombre: inv.nombre, nombre2: 'Lo que pusiste', nombre3: hayInfl ? 'Pusiste + inflación' : null });
         };
         form.addEventListener('click', (ev) => {
+          const vista = ev.target.closest('[data-vista-det]');
+          if (vista) {
+            guardarVistaInv(vista.dataset.vistaDet);
+            form.querySelectorAll('[data-vista-det]').forEach((x) => x.setAttribute('aria-pressed', String(x === vista)));
+            cargar();
+            return;
+          }
           const b = ev.target.closest('[data-rango-det]');
           if (b) {
             rango = b.dataset.rangoDet;
@@ -1831,7 +1942,9 @@
   function detalleInversion(i) {
     if (i.tipo === 'plazo') {
       const tasa = i.tasa_anual !== null && i.tasa_anual !== undefined ? i.tasa_anual : i.tasa_efectiva;
-      return `${i.dias_total} días${tasa !== undefined && tasa !== null ? ' · tasa anual ' + porcentaje(tasa, false) : ''}`;
+      const enUi = i.moneda_original === 'UI'
+        ? ` · ${numeroTexto(i.cantidad_ui, 2)} UI` + (i.estado_valor === 'sin_cotizacion' ? ' · falta el valor de la UI' : ` · UI hoy ${numeroTexto(i.ui_hoy, 4)}`) : '';
+      return `${i.dias_total} días${tasa !== undefined && tasa !== null ? ' · tasa anual ' + porcentaje(tasa, false) : ''}${enUi}`;
     }
     if (i.tipo === 'ui') {
       const base = `${numeroTexto(i.cantidad_ui, 2)} UI`;
@@ -1860,7 +1973,7 @@
     return `<tr${cerrada ? ' style="opacity:.6"' : ''}>
       <td><div class="detalle-celda"><span class="swatch" style="background:${i.color}"></span><div class="texto"><span class="titulo"><button type="button" class="enlace-nombre" data-accion="ver-inv" data-id="${i.id}" title="Ver su gráfica">${esc(i.nombre)}</button>${cerrada ? ' <span class="chip gris chico">Cerrada</span>' : ''}</span><span class="sub">${esc(detalleInversion(i))}</span></div></div></td>
       <td class="sec nw">${esc(i.subtipo || i.grupo)}</td>
-      <td class="der nw sec">${esc(dinero(i.monto_invertido, i.moneda === 'UI' ? 'UYU' : (i.tipo === 'ui' ? 'UYU' : i.moneda)))}</td>
+      <td class="der nw sec">${esc(dinero(i.invertido_moneda !== undefined ? i.invertido_moneda : i.monto_invertido, i.moneda_valor))}</td>
       <td class="der nw" style="font-weight:600">${esc(dinero(i.valor_actual, i.moneda_valor))}${sinCot}</td>
       <td class="der nw">${esc(dinero(i.ganancia, i.moneda_valor, { signo: true }))}</td>
       <td class="der nw">${delta(i.rend_pct, porcentaje(i.rend_pct, true))}</td>
@@ -2989,8 +3102,9 @@
       } : { nombre: '', monto: '', inicio: hoyIso(), venc: '', tasa: '', montoVenc: '', simbolo: '', cantidad: '', ui: '', valor: '', notas: '', aviso: true },
     };
     const campo = (nombre, etiqueta, valor, extra) => `<label class="campo"><span>${etiqueta}</span><input name="${nombre}" value="${esc(valor || '')}" ${extra || ''}></label>`;
-    const segMoneda = () => `<div class="campo"><span>Moneda</span><div class="segmentado" role="group" aria-label="Moneda">
-      <button type="button" data-moneda="UYU" aria-pressed="${st.moneda === 'UYU'}">$U</button><button type="button" data-moneda="USD" aria-pressed="${st.moneda === 'USD'}">US$</button></div></div>`;
+    const segMoneda = (conUi) => `<div class="campo"><span>Moneda</span><div class="segmentado" role="group" aria-label="Moneda">
+      <button type="button" data-moneda="UYU" aria-pressed="${st.moneda === 'UYU'}">$U</button><button type="button" data-moneda="USD" aria-pressed="${st.moneda === 'USD'}">US$</button>${conUi ? `<button type="button" data-moneda="UI" aria-pressed="${st.moneda === 'UI'}" title="Unidades indexadas">UI</button>` : ''}</div></div>`;
+    const campoUi = (etiqueta) => `<label class="campo"><span>${etiqueta}</span><span style="display:flex;gap:8px"><input name="ui" value="${esc(st.v.ui)}" inputmode="decimal" placeholder="Ej: 6,2105"><button type="button" class="boton sec chico" style="height:46px" data-buscar-ui>Buscar</button></span></label>`;
 
     function camposTipo() {
       const v = st.v;
@@ -2999,18 +3113,19 @@
       if (st.tipo === 'plazo') {
         return `<div class="fila-campos">${campo('nombre', 'Nombre', v.nombre, 'maxlength="80" placeholder="Ej: Plazo fijo en dólares"')}
             <label class="campo"><span>Tipo</span><select name="subtipo">${['Plazo fijo', 'Letras', 'Otro a tasa fija'].map((s) => `<option${st.subtipo === s ? ' selected' : ''}>${s}</option>`).join('')}</select></label></div>
-          <div class="fila-campos">${segMoneda()}${campo('monto', 'Monto invertido', v.monto, 'inputmode="decimal" placeholder="Ej: 5.000"')}</div>
+          <div class="fila-campos">${segMoneda(true)}${campo('monto', st.moneda === 'UI' ? 'Monto invertido (en UI)' : 'Monto invertido', v.monto, `inputmode="decimal" placeholder="${st.moneda === 'UI' ? 'Ej: 10.000' : 'Ej: 5.000'}"`)}</div>
           <div class="fila-campos">${campo('inicio', 'Fecha de inicio', v.inicio, 'type="date"')}${campo('venc', 'Fecha de vencimiento', v.venc, 'type="date"')}</div>
+          ${st.moneda === 'UI' ? `<div class="fila-campos">${campoUi('Valor de la UI al invertir')}</div>` : ''}
           <div class="campo"><span>¿Qué dato tenés?</span><div class="radio-linea">
             <label class="casilla"><input type="radio" name="modo" value="tasa"${st.modo === 'tasa' ? ' checked' : ''}>La tasa anual</label>
             <label class="casilla"><input type="radio" name="modo" value="monto"${st.modo === 'monto' ? ' checked' : ''}>Cuánto cobro al vencer</label></div></div>
-          ${st.modo === 'tasa' ? campo('tasa', 'Tasa anual (%)', v.tasa, 'inputmode="decimal" placeholder="Ej: 4,1"') : campo('montoVenc', 'Monto que cobrás al vencer', v.montoVenc, 'inputmode="decimal" placeholder="Ej: 5.051"')}
+          ${st.modo === 'tasa' ? campo('tasa', st.moneda === 'UI' ? 'Tasa anual en UI (%)' : 'Tasa anual (%)', v.tasa, 'inputmode="decimal" placeholder="Ej: 4,1"') : campo('montoVenc', st.moneda === 'UI' ? 'UI que cobrás al vencer' : 'Monto que cobrás al vencer', v.montoVenc, 'inputmode="decimal" placeholder="Ej: 5.051"')}
           ${comunesFin}`;
       }
       if (st.tipo === 'ui') {
         return `${campo('nombre', 'Nombre', v.nombre, 'maxlength="80" placeholder="Ej: Bono en UI 2028"')}
           <div class="fila-campos">${campo('monto', 'Monto invertido ($U)', v.monto, 'inputmode="decimal" placeholder="Ej: 80.000"')}${campo('inicio', 'Fecha de compra', v.inicio, 'type="date"')}</div>
-          <div class="fila-campos"><label class="campo"><span>Valor de la UI al comprar</span><span style="display:flex;gap:8px"><input name="ui" value="${esc(v.ui)}" inputmode="decimal" placeholder="Ej: 6,2105"><button type="button" class="boton sec chico" style="height:46px" data-buscar-ui>Buscar</button></span></label>
+          <div class="fila-campos">${campoUi('Valor de la UI al comprar')}
             ${campo('cantidad', 'o cantidad de UI (opcional)', v.cantidad, 'inputmode="decimal" placeholder="Ej: 12.903,22"')}</div>
           <div class="fila-campos">${campo('tasa', 'Tasa real anual (%) (opcional)', v.tasa, 'inputmode="decimal" placeholder="Ej: 2,5"')}${campo('venc', 'Vencimiento (opcional)', v.venc, 'type="date"')}</div>
           ${comunesFin}`;
@@ -3049,6 +3164,8 @@
         if (st.modo === 'tasa') { tasa = parseMonto(v.tasa); if (tasa >= 0) final = monto * (1 + (tasa / 100) * dias / 365); }
         else { final = parseMonto(v.montoVenc); if (final > 0) tasa = ((final / monto) - 1) * 365 / dias * 100; }
         if (final > 0) texto = `Al vencer (${fechaCorta(v.venc, true)}) cobrás ${dinero(final, st.moneda)} · ganancia ${dinero(final - monto, st.moneda, { signo: true })} en ${dias} días · tasa anual ${porcentaje(tasa, false)}`;
+        const uiHoy = E.base.cotizaciones.ui ? E.base.cotizaciones.ui.valor : null;
+        if (final > 0 && st.moneda === 'UI' && uiHoy) texto += ` · con la UI de hoy (${numeroTexto(uiHoy, 4)}) son ${dinero(final * uiHoy, 'UYU')}`;
       } else if (st.tipo === 'ui' && monto > 0) {
         const ui = parseMonto(v.ui);
         const cantidad = parseMonto(v.cantidad) > 0 ? parseMonto(v.cantidad) : ui > 0 ? monto / ui : null;
@@ -3123,14 +3240,20 @@
             st.tipo = tipo.dataset.tipoInv;
             st.precio = null;
             if (st.tipo === 'mercado' || st.tipo === 'cripto') st.moneda = 'USD';
-            if (st.tipo === 'ui') st.moneda = 'UYU';
+            if (st.tipo === 'ui' || (st.tipo === 'otro' && st.moneda === 'UI')) st.moneda = 'UYU';
             errorForm(form, '');
             pintar(form);
             if (st.tipo === 'ui') buscarUi(form, false);
           } else if (moneda) {
+            const antes = st.moneda;
             st.moneda = moneda.dataset.moneda;
-            form.querySelectorAll('[data-moneda]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.moneda === st.moneda)));
-            previa(form);
+            if (st.tipo === 'plazo' && (antes === 'UI') !== (st.moneda === 'UI')) {
+              leer(form); pintar(form);
+              if (st.moneda === 'UI') buscarUi(form, false);
+            } else {
+              form.querySelectorAll('[data-moneda]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.moneda === st.moneda)));
+              previa(form);
+            }
           } else if (ev.target.closest('[data-buscar-ui]')) {
             await buscarUi(form, true);
           } else if (ev.target.closest('[data-buscar-precio]')) {
@@ -3144,7 +3267,7 @@
         });
         form.addEventListener('change', (ev) => {
           if (ev.target.name === 'modo') { leer(form); st.modo = ev.target.value; form.querySelector('[data-campos]').innerHTML = camposTipo(); previa(form); return; }
-          if (ev.target.name === 'inicio' && st.tipo === 'ui') { buscarUi(form, false); }
+          if (ev.target.name === 'inicio' && (st.tipo === 'ui' || (st.tipo === 'plazo' && st.moneda === 'UI'))) { st.v.ui = ''; buscarUi(form, false); }
           if (ev.target.name === 'simbolo') { st.precio = null; }
           previa(form);
         });
@@ -3162,7 +3285,7 @@
         };
         if (!datos.nombre) {
           if (st.tipo === 'mercado' || st.tipo === 'cripto') datos.nombre = v.simbolo.trim().toUpperCase();
-          else if (st.tipo === 'plazo') datos.nombre = `${st.subtipo} en ${st.moneda === 'USD' ? 'dólares' : 'pesos'}`;
+          else if (st.tipo === 'plazo') datos.nombre = `${st.subtipo} en ${st.moneda === 'USD' ? 'dólares' : st.moneda === 'UI' ? 'UI' : 'pesos'}`;
           else if (st.tipo === 'ui') datos.nombre = 'Bono en UI';
         }
         if (!datos.nombre) { errorForm(form, 'Poné un nombre.'); return; }
@@ -3171,6 +3294,7 @@
         if (st.tipo === 'plazo') {
           datos.subtipo = st.subtipo;
           if (!v.venc) { errorForm(form, 'Poné la fecha de vencimiento.'); return; }
+          if (st.moneda === 'UI') { const ui = parseMonto(v.ui); datos.ui_inicial = ui > 0 ? ui : null; }
           if (st.modo === 'tasa') {
             const tasa = parseMonto(v.tasa);
             if (!(tasa >= 0)) { errorForm(form, 'Poné la tasa anual (por ejemplo 4,1).'); return; }
@@ -3829,6 +3953,13 @@
   document.addEventListener('scroll', () => { if (!popAyuda.hidden) ocultarAyuda(); }, true);
 
   document.addEventListener('click', (ev) => {
+    const vista = ev.target.closest && ev.target.closest('[data-vista-inv]');
+    if (vista && !vista.closest('#capa-modal')) {
+      guardarVistaInv(vista.dataset.vistaInv);
+      document.querySelectorAll('[data-vista-inv]').forEach((x) => x.setAttribute('aria-pressed', String(x === vista)));
+      pintarEvolucion(renderId);
+      return;
+    }
     const b = ev.target.closest && ev.target.closest('[data-rango-inv], [data-rango-cot]');
     if (!b || b.closest('#capa-modal')) return;
     ev.preventDefault();

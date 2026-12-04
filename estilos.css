@@ -828,6 +828,9 @@ html[data-gesto-recuadro="sw"] * { cursor: nesw-resize !important; }
 .ga-linea2 { fill: none; stroke: var(--trazo-pres); stroke-width: 1.5; stroke-dasharray: 5 5; }
 .ga-linea3 { fill: none; stroke: var(--trazo-infl); stroke-width: 2; stroke-dasharray: 1.5 4; stroke-linecap: round; }
 #kpi-real { display: block; }
+.evo-titulos { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.serie-cabeza .serie-base { flex-basis: 100%; font-size: calc(13px * var(--letra)); }
+.det-controles { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .trazo.punteado-infl { height: 0; background: none; border-top: 2.5px dotted var(--trazo-infl); }
 .ga-tip .ga-tip-3 { display: block; }
 .ga-tip .ga-tip-3::before { content: ""; display: inline-block; width: 14px; border-top: 2.5px dotted var(--trazo-infl); vertical-align: middle; margin-right: 6px; }
@@ -1109,6 +1112,8 @@ html[data-gesto-recuadro="sw"] * { cursor: nesw-resize !important; }
   .lienzo > [data-recuadro="vencimientos"] .lista-vence > :nth-child(n+5) { display: none; }
   .lienzo > .recuadro.kpi { min-height: 0; }
   .kpi-pie > * + * { display: none; }   /* una sola línea de detalle */
+  .lienzo > [data-recuadro="kpi-total"] { grid-column: 1 / -1 !important; }
+  .lienzo > [data-recuadro="kpi-total"] .kpi-pie > * + * { display: block; }
   .kpi-cabeza .chip { display: none; }
   .tabla-ultimos tbody tr:nth-child(n+6) { display: none !important; }
 
