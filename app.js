@@ -2075,13 +2075,6 @@ ${selectorVista('data-vista-inv')}</div>
       </header>
       <div class="cot-cuerpo">
         <nav class="tarjeta cot-lista con-ayuda" aria-label="Cotizaciones que sigue la app">${d.items.map(item).join('')}
-          <form class="cot-manual" id="cot-manual" data-form="manuales">
-            <span class="seccion-titulo">Valores a mano (opcional)</span>
-            <div class="campo-linea">
-              <label class="campo"><span>Dólar en pesos</span><input name="manual_usd_uyu" inputmode="decimal" placeholder="Automático" value="${esc(editable(aj.manual_usd_uyu))}"></label>
-              <label class="campo"><span>Unidad Indexada</span><input name="manual_ui" inputmode="decimal" placeholder="Automático" value="${esc(editable(aj.manual_ui))}"></label>
-            </div>
-            <button type="submit" class="boton sec chico" style="align-self:flex-start">Guardar</button></form>
           ${ayuda('cot-lista')}</nav>
         <section class="tarjeta cot-grafico con-ayuda" id="cot-grafico" aria-label="Gráfica de la cotización">${cargandoGrafico()}${ayuda('cot-grafico')}</section>
       </div>`;
@@ -3520,7 +3513,6 @@ ${selectorVista('data-vista-inv')}</div>
     ['WhatsApp', 'ajustes', '[aria-labelledby="a-wa"]', 'mensajes audio bot token buzon'],
     ['Correo · mail del banco', 'ajustes', '[aria-labelledby="a-correo"]', 'mail brou gmail imap'],
     ['Avisos de bancos y tarjetas', 'ajustes', '[aria-labelledby="a-avisos-banco"]', 'notificaciones prex brou itau santander oca android celular apps'],
-    ['Cotizaciones a mano', 'cotizaciones', '#cot-manual', 'dolar ui valor manual'],
     ['Avisos de vencimientos (días antes)', 'vencimientos', '#venc-aviso', 'dias anticipacion recordatorio avisar'],
     ['Agregar una fecha a mano (deuda o cobro)', 'vencimientos', '[data-accion="vman-nuevo"]', 'vencimiento manual deuda cobro prestamo alquiler'],
     ['Respaldo automático', 'ajustes', '[aria-labelledby="a-resp"]', 'copia seguridad backup'],
