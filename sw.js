@@ -1,7 +1,7 @@
 /* Mis finanzas · permite instalar la app y abrirla aunque no haya señal (los datos se ven igual). */
-const CACHE = 'mf-2.8.0';
-const BASICOS = ['./', 'index.html', 'app.js?v=2.8.0', 'estilos.css?v=2.8.0', 'rejilla.js?v=2.8.0',
-  'tema.js?v=2.8.0', 'arranque.js?v=2.8.0', 'trabajador.js?v=2.8.0', 'python.json?v=2.8.0',
+const CACHE = 'mf-2.8.1';
+const BASICOS = ['./', 'index.html', 'app.js?v=2.8.1', 'estilos.css?v=2.8.1', 'rejilla.js?v=2.8.1',
+  'tema.js?v=2.8.1', 'arranque.js?v=2.8.1', 'trabajador.js?v=2.8.1', 'python.json?v=2.8.1',
   'logo.svg', 'icono-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (ev) => {

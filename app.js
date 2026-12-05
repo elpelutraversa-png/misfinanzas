@@ -602,7 +602,7 @@
     return `<div class="fecha-bloque" aria-hidden="true"><span class="dia">${f.getDate()}</span><span class="mes">${MESES_C[f.getMonth()]}${anio}</span></div>`;
   }
   function tituloVencimiento(v) {
-    if (v.tipo === 'inversion') return v.titulo;
+    if (v.tipo === 'inversion' || v.tipo === 'manual') return v.titulo;
     if (v.tipo === 'cobro') return `Cobro: ${v.titulo}`;
     const t = `${v.titulo}${v.ultimos4 ? ' ••' + v.ultimos4 : ''}`;
     return v.tipo === 'cierre' ? `Cierre ${t}` : `Pago ${t}`;
@@ -610,6 +610,13 @@
   function detalleVencimiento(v) {
     if (v.tipo === 'inversion') return v.dias < 0 ? `Venció · ${dinero(v.monto, v.moneda)}` : `Cobrás ${dinero(v.monto, v.moneda)}`;
     if (v.tipo === 'cobro') return `Ingreso fijo · ${dinero(v.monto, v.moneda)}`;
+    if (v.tipo === 'manual') {
+      const partes = [v.subtipo === 'cobro' ? (v.dias < 0 ? 'Sin cobrar' : 'A cobrar') : (v.dias < 0 ? 'Sin pagar' : 'A pagar')];
+      if (v.monto) partes.push(dinero(v.monto, v.moneda));
+      if (v.repetir === 'mes') partes.push('todos los meses');
+      if (v.repetir === 'anio') partes.push('todos los años');
+      return partes.join(' · ');
+    }
     if (v.tipo === 'cierre') {
       const partes = [];
       if (v.consumo_uyu) partes.push(dinero(v.consumo_uyu, 'UYU'));
@@ -1106,6 +1113,10 @@
             <button type="button" class="enlace" data-accion="cerrar-inv" data-id="${a.inversion_id}">Marcar como cobrada</button></div>`;
         }
         return `<div class="aviso-linea"><span><strong>${esc(a.titulo)}</strong> vence ${esc(textoDias(a.dias))} (${esc(fechaCorta(a.fecha))}) · cobrás ${esc(dinero(a.monto, a.moneda))}</span></div>`;
+      }
+      if (a.tipo === 'manual') {
+        return `<div class="aviso-linea"><span><strong>${esc(a.titulo)}</strong> ${a.dias < 0 ? 'venció' : esc(textoDias(a.dias))} (${esc(fechaCorta(a.fecha))})${a.monto ? ` · ${a.subtipo === 'cobro' ? 'cobrás' : 'pagás'} ${esc(dinero(a.monto, a.moneda))}` : ''}</span>
+          <a class="enlace" href="#/vencimientos">Ver</a></div>`;
       }
       return `<div class="aviso-linea"><span><strong>Pago de ${esc(a.titulo)}${a.ultimos4 ? ' ••' + esc(a.ultimos4) : ''}</strong> ${esc(textoDias(a.dias))} (${esc(fechaCorta(a.fecha))})</span></div>`;
     }).join('');
@@ -2025,8 +2036,7 @@ ${selectorVista('data-vista-inv')}</div>
 
   function tarjetaAvisos(d) {
     const cabeza = `<div class="tarjeta-titulos"><h2 id="t-av" style="margin:0;font-size:calc(17px * var(--letra));font-weight:600">Vencimientos y avisos</h2></div>`;
-    const pie = `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid var(--borde-suave);font-size:calc(14px * var(--letra));color:var(--sec)">
-      <span>Aviso ${d.dias_aviso} día${d.dias_aviso === 1 ? '' : 's'} antes, en la pantalla de Resumen</span><a class="enlace" href="#/ajustes">Cambiar</a></div>`;
+    const pie = '';
     if (!d.vencimientos.length) return cabeza + vacio('calendario', 'Sin vencimientos', 'Los plazos fijos, letras y bonos con fecha de vencimiento aparecen acá.') + pie;
     const items = d.vencimientos.map((v) => `<div class="vence-item" style="padding:10px 0;border-bottom:1px solid var(--linea)">${fechaBloque(v.fecha)}
       <div class="vence-texto"><span class="titulo">${esc(v.titulo)}</span><span class="detalle">${esc(detalleVencimiento(v))} · ${esc(v.dias < 0 ? 'venció ' + textoDias(v.dias) : textoDias(v.dias))}</span></div>
@@ -2111,13 +2121,16 @@ ${selectorVista('data-vista-inv')}</div>
     const d = await api('GET', '/vencimientos?dias=400');
     if (!vigente(id)) return;
     const filtro = E.filtroVenc;
+    E.datos.venc = d;
     const items = d.items.filter((v) => filtro === 'todos' || (filtro === 'inversion' ? v.tipo === 'inversion'
-      : filtro === 'cobro' ? v.tipo === 'cobro' : (v.tipo === 'cierre' || v.tipo === 'pago')));
+      : filtro === 'cobro' ? (v.tipo === 'cobro' || (v.tipo === 'manual' && v.subtipo === 'cobro'))
+      : filtro === 'deuda' ? (v.tipo === 'manual' && v.subtipo === 'deuda')
+      : (v.tipo === 'cierre' || v.tipo === 'pago')));
     const chip = (valor, texto) => `<button type="button" data-accion="filtro-venc" data-valor="${valor}" aria-pressed="${filtro === valor}">${texto}</button>`;
     let cuerpo;
     if (!items.length) {
-      cuerpo = vacio('calendario', 'No hay vencimientos', 'Cuando cargues plazos fijos, letras, bonos, tarjetas de crédito o ingresos fijos, sus fechas aparecen acá.',
-        '<div class="acciones" style="justify-content:center"><button type="button" class="boton sec" data-accion="nueva-inv">Agregar inversión</button><a class="boton sec" href="#/medios">Agregar tarjeta</a></div>');
+      cuerpo = vacio('calendario', 'No hay vencimientos', 'Cuando cargues plazos fijos, tarjetas de crédito, ingresos fijos o una fecha a mano, aparecen acá.',
+        '<div class="acciones" style="justify-content:center"><button type="button" class="boton" data-accion="vman-nuevo">' + svg('mas', 18, 2.2) + 'Agregar fecha</button><button type="button" class="boton sec" data-accion="nueva-inv">Agregar inversión</button><a class="boton sec" href="#/medios">Agregar tarjeta</a></div>');
     } else {
       const grupos = [];
       items.forEach((v) => {
@@ -2128,14 +2141,17 @@ ${selectorVista('data-vista-inv')}</div>
       });
       cuerpo = grupos.map((g) => `<div class="grupo-mes">${g.clave === 'vencidos' ? 'Vencidos sin cerrar' : esc(nombreMes(g.clave))}</div>` +
         g.items.map((v) => `<div class="vence-item grande">${fechaBloque(v.fecha)}
-          <div class="vence-texto"><span class="titulo">${esc(tituloVencimiento(v))}</span><span class="detalle">${esc(detalleVencimiento(v))}</span></div>
+          <div class="vence-texto"><span class="titulo">${esc(tituloVencimiento(v))}</span><span class="detalle">${esc(detalleVencimiento(v))}</span>
+            ${v.tipo === 'manual' ? `<span class="vence-acciones"><button type="button" class="enlace" data-accion="vman-hecho" data-id="${v.manual_id}">${v.subtipo === 'cobro' ? 'Marcar cobrado' : 'Marcar pagado'}</button>
+              <button type="button" class="enlace" data-accion="vman-editar" data-id="${v.manual_id}">Editar</button></span>` : ''}</div>
           ${v.tipo === 'inversion' && v.dias < 0 ? `<button type="button" class="boton sec chico" data-accion="cerrar-inv" data-id="${v.inversion_id}">Marcar como cobrada</button>` : ''}
-          ${chipDias(v.dias, d.dias_aviso, v.tipo)}</div>`).join('')).join('');
+          ${chipDias(v.dias, d.dias_aviso, v.tipo === 'manual' ? v.subtipo : v.tipo)}</div>`).join('')).join('');
     }
     principal.className = 'principal p-simple';
     principal.innerHTML = `<header class="encabezado">
         <div class="encabezado-texto"><h1>Vencimientos</h1></div>
-        <div class="acciones"><div class="chips-filtro" role="group" aria-label="Mostrar">${chip('todos', 'Todos')}${chip('inversion', 'Inversiones')}${chip('tarjeta', 'Tarjetas')}${chip('cobro', 'Cobros')}</div>
+        <div class="acciones"><div class="chips-filtro" role="group" aria-label="Mostrar">${chip('todos', 'Todos')}${chip('inversion', 'Inversiones')}${chip('tarjeta', 'Tarjetas')}${chip('cobro', 'Cobros')}${chip('deuda', 'Deudas')}</div>
+          <button type="button" class="boton" data-accion="vman-nuevo">${svg('mas', 18, 2.2)}Agregar fecha</button>
           <form class="aviso-dias" id="venc-aviso" data-form="dias-aviso" title="Cuántos días antes de cada vencimiento te avisa la app">
             <label for="dias-aviso">Avisarme</label><input id="dias-aviso" name="dias" type="number" min="0" max="60" inputmode="numeric" value="${esc(String(d.dias_aviso ?? 3))}">
             <span>días antes</span><button type="submit" class="boton sec chico">Guardar</button></form></div>
@@ -3506,6 +3522,7 @@ ${selectorVista('data-vista-inv')}</div>
     ['Avisos de bancos y tarjetas', 'ajustes', '[aria-labelledby="a-avisos-banco"]', 'notificaciones prex brou itau santander oca android celular apps'],
     ['Cotizaciones a mano', 'cotizaciones', '#cot-manual', 'dolar ui valor manual'],
     ['Avisos de vencimientos (días antes)', 'vencimientos', '#venc-aviso', 'dias anticipacion recordatorio avisar'],
+    ['Agregar una fecha a mano (deuda o cobro)', 'vencimientos', '[data-accion="vman-nuevo"]', 'vencimiento manual deuda cobro prestamo alquiler'],
     ['Respaldo automático', 'ajustes', '[aria-labelledby="a-resp"]', 'copia seguridad backup'],
   ];
   const sinTildes = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -3564,8 +3581,91 @@ ${selectorVista('data-vista-inv')}</div>
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'k') { ev.preventDefault(); abrirBuscador(); }
   });
 
+  // ------------------------------------------ vencimientos a mano (2.8.1)
+  function abrirVencManual(v) {
+    const st = { tipo: v ? v.subtipo : 'deuda', moneda: v ? (v.moneda || 'UYU') : 'UYU', repetir: v ? (v.repetir || 'no') : 'no' };
+    const seg = (grupo, opciones) => `<div class="segmentado ancho" role="group" data-grupo="${grupo}">${opciones.map(([k, t]) =>
+      `<button type="button" data-op="${k}" aria-pressed="${st[grupo] === k}">${t}</button>`).join('')}</div>`;
+    abrirModal({
+      titulo: v ? 'Editar fecha' : 'Agregar fecha', clase: 'chico',
+      cuerpo: `<label class="campo"><span>Nombre</span><input name="titulo" maxlength="80" placeholder="Ej: Alquiler, préstamo a Juan, patente" value="${esc(v ? v.titulo : '')}" data-foco></label>
+        <div class="campo"><span>Tipo</span>${seg('tipo', [['deuda', 'Deuda (pago yo)'], ['cobro', 'Cobro (me pagan)']])}</div>
+        <label class="campo"><span>Fecha</span><input type="date" name="fecha" value="${esc(v ? v.fecha : hoyIso())}"></label>
+        <div class="campo-linea" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+          <label class="campo" style="flex:1;min-width:140px"><span>Monto (opcional)</span><input name="monto" inputmode="decimal" placeholder="Ej: 15.000" value="${esc(v && v.monto ? editable(v.monto) : '')}"></label>
+          ${seg('moneda', [['UYU', '$U'], ['USD', 'US$']])}</div>
+        <div class="campo"><span>Se repite</span>${seg('repetir', [['no', 'No'], ['mes', 'Cada mes'], ['anio', 'Cada año']])}</div>
+        <label class="campo"><span>Nota (opcional)</span><input name="nota" maxlength="300" value="${esc(v && v.nota ? v.nota : '')}"></label>
+        <label class="casilla"><input type="checkbox" name="aviso" ${!v || v.aviso ? 'checked' : ''}>Avisarme en el Resumen cuando se acerque</label>
+        <p class="form-error" role="alert"></p>`,
+      pie: `${v ? '<button type="button" class="boton texto peligro" data-borrar-vman>Eliminar</button>' : ''}<span class="espacio"></span>
+        <button type="button" class="boton sec" data-cerrar-modal>Cancelar</button><button type="submit" class="boton">Guardar</button>`,
+      alAbrir: (form) => {
+        form.querySelectorAll('[data-grupo]').forEach((g) => g.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-op]');
+          if (!b) return;
+          st[g.dataset.grupo] = b.dataset.op;
+          g.querySelectorAll('[data-op]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        }));
+        const borrar = form.querySelector('[data-borrar-vman]');
+        if (borrar) borrar.addEventListener('click', async () => {
+          const ok = await confirmar('¿Eliminar esta fecha?', `Se borra "${v.titulo}" de Vencimientos. Los movimientos que ya anotaste no se tocan.`, 'Eliminar');
+          if (!ok) return;
+          try { await api('DELETE', `/vencimientos/manual/${v.manual_id}`); toast('Fecha eliminada'); await refrescar(); }
+          catch (e) { toast(e.message, true); }
+        });
+      },
+      alGuardar: async (form) => {
+        const texto = form.monto.value.trim();
+        const monto = texto ? parseMonto(texto) : '';
+        if (texto && !(monto > 0)) { errorForm(form, 'Escribí un monto válido o dejalo vacío.'); return; }
+        const datos = { titulo: form.titulo.value.trim(), tipo: st.tipo, fecha: form.fecha.value, monto: monto === '' ? null : monto,
+          moneda: st.moneda, repetir: st.repetir, nota: form.nota.value.trim(), aviso: form.aviso.checked };
+        if (!datos.titulo) { errorForm(form, 'Escribí un nombre.'); return; }
+        if (!datos.fecha) { errorForm(form, 'Elegí la fecha.'); return; }
+        try {
+          if (v) await api('PUT', `/vencimientos/manual/${v.manual_id}`, datos);
+          else await api('POST', '/vencimientos/manual', datos);
+          cerrarModal(true);
+          toast(v ? 'Fecha guardada' : 'Fecha agregada');
+          await refrescar();
+        } catch (e) { errorForm(form, e.message); }
+      },
+    });
+  }
+  function vencManual(id) {
+    return E.datos.venc && E.datos.venc.items.find((x) => x.tipo === 'manual' && x.manual_id === Number(id));
+  }
+  function marcarVencManual(v) {
+    const cobro = v.subtipo === 'cobro';
+    const siguiente = v.repetir === 'mes' ? ' Pasa a la misma fecha del mes que viene.' : v.repetir === 'anio' ? ' Pasa a la misma fecha del año que viene.' : '';
+    abrirModal({
+      titulo: cobro ? '¿Ya lo cobraste?' : '¿Ya lo pagaste?', clase: 'chico',
+      cuerpo: `<p style="margin:0;color:var(--tinta-2)">${esc(v.titulo)}${v.monto ? ` · ${esc(dinero(v.monto, v.moneda))}` : ''}.${siguiente}</p>`,
+      pie: `<span class="espacio"></span>${v.monto ? `<button type="button" class="boton sec" data-solo>Solo marcar</button>
+        <button type="submit" class="boton">${cobro ? 'Marcar y anotar el ingreso' : 'Marcar y anotar el gasto'}</button>`
+        : '<button type="button" class="boton sec" data-cerrar-modal>Cancelar</button><button type="submit" class="boton">Marcar</button>'}`,
+      alAbrir: (form) => {
+        const solo = form.querySelector('[data-solo]');
+        if (solo) solo.addEventListener('click', () => hecho(false));
+      },
+      alGuardar: async () => hecho(!!v.monto),
+    });
+    async function hecho(registrar) {
+      try {
+        await api('POST', `/vencimientos/manual/${v.manual_id}/hecho`, { registrar });
+        cerrarModal(true);
+        toast(registrar ? (cobro ? 'Listo: ingreso anotado' : 'Listo: gasto anotado') : 'Listo');
+        await refrescar();
+      } catch (e) { toast(e.message, true); }
+    }
+  }
+
   // ============================================================== ACCIONES
   const ACCIONES = {
+    'vman-nuevo': () => abrirVencManual(null),
+    'vman-editar': (el) => { const v = vencManual(el.dataset.id); if (v) abrirVencManual(v); },
+    'vman-hecho': (el) => { const v = vencManual(el.dataset.id); if (v) marcarVencManual(v); },
     'buscar-app': () => abrirBuscador(),
     'menu-mas': () => {
       const extra = ['cotizaciones', 'medios', 'presupuesto', 'ajustes'];

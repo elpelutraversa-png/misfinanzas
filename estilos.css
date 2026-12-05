@@ -1333,3 +1333,10 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
 .cot-manual { display: flex; flex-direction: column; gap: 10px; margin-top: calc(14px * var(--dens)); padding-top: calc(14px * var(--dens)); border-top: 1px solid var(--borde); }
 .cot-manual .campo-linea { display: flex; gap: 10px; flex-wrap: wrap; }
 .cot-manual .campo { flex: 1; min-width: 120px; }
+
+/* 2.8.1: vencimientos a mano */
+.vence-acciones { display: flex; gap: 16px; margin-top: 4px; }
+.vence-acciones .enlace { font-size: calc(14px * var(--letra)); }
+@media (max-width: 760px) {
+  .p-simple .encabezado .acciones .chips-filtro { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+}
