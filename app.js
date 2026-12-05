@@ -2147,7 +2147,7 @@ ${selectorVista('data-vista-inv')}</div>
           <button type="button" class="boton" data-accion="vman-nuevo">${svg('mas', 18, 2.2)}Agregar fecha</button>
           <form class="aviso-dias" id="venc-aviso" data-form="dias-aviso" title="Cuántos días antes de cada vencimiento te avisa la app">
             <label for="dias-aviso">Avisarme</label><input id="dias-aviso" name="dias" type="number" min="0" max="60" inputmode="numeric" value="${esc(String(d.dias_aviso ?? 3))}">
-            <span>días antes</span><button type="submit" class="boton sec chico">Guardar</button></form></div>
+            <span>días antes</span></form></div>
       </header>
       <section class="tarjeta desplazable con-ayuda" aria-label="Lista de vencimientos">${cuerpo}${ayuda('vencimientos')}</section>`;
   }
@@ -4329,6 +4329,9 @@ ${selectorVista('data-vista-inv')}</div>
       try { await api('PUT', `/categorias/${el.dataset.id}`, { presupuesto: valor }); toast('Presupuesto guardado'); await refrescar(); }
       catch (e) { toast(e.message, true); }
     }
+  });
+  document.addEventListener('change', (ev) => {
+    if (ev.target.id === 'dias-aviso' && ev.target.form) ev.target.form.requestSubmit();
   });
   document.addEventListener('submit', async (ev) => {
     const form = ev.target;
