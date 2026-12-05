@@ -215,7 +215,7 @@
       'c-inversiones': ['Mis inversiones', 'Tus inversiones activas con lo que valen hoy. La barra y el número gris (por ejemplo 34%) dicen qué parte del total de tus inversiones es cada una; el número en verde o rojo es cuánto rindió desde que la cargaste.'],
       'mov-tira': ['Totales de la lista', `Cuántos movimientos hay ${per}, cuánto suman los gastos y los ingresos, el balance (ingresos menos gastos) y cuántos llegaron del mail del banco y esperan que los revises. Si usás filtros o la búsqueda, los totales son de lo que queda a la vista.`],
       'mov-lista': ['Movimientos', `Todos tus movimientos ${per}, agrupados por día${vm ? '' : ' y por mes'}, con el balance de cada día al lado de la fecha. Tocá uno para ver el detalle a la derecha.`],
-      'avisos-android': ['Avisos de bancos y tarjetas', 'La app lee solo las notificaciones de las apps marcadas (bancos, tarjetas, financieras y billeteras; se muestran las que tenés instaladas) y anota sola cada compra, pago o transferencia, aunque la app esté cerrada. Tocá una app para dejar de leerla. Si la misma compra la avisan Google Wallet y el banco, se anota una sola vez. Lo que no entiende queda Por revisar. Las promociones y los códigos se ignoran. Si el mismo movimiento llega también por el mail del banco, no se duplica. Si Android dice "ajuste restringido", entrá a la info de la app, tocá los tres puntos de arriba y "Permitir ajustes restringidos", y después volvé a dar el permiso.'],
+      'avisos-android': ['Avisos de bancos y tarjetas', 'La app lee solo las notificaciones de las apps marcadas (bancos, tarjetas, financieras y billeteras) y anota sola cada compra, pago o transferencia, aunque la app esté cerrada. Con "Agregar o quitar apps" elegís de cuáles leer. Si la misma compra la avisan Google Wallet y el banco, se anota una sola vez. Lo que no entiende queda Por revisar. Las promociones y los códigos se ignoran. Si el mismo movimiento llega también por el mail del banco, no se duplica. Si Android dice "ajuste restringido", entrá a la info de la app, tocá los tres puntos de arriba y "Permitir ajustes restringidos", y después volvé a dar el permiso.'],
       'mov-detalle': ['Detalle del movimiento', 'Todo sobre el movimiento elegido: cómo llegó (a mano, del mail del banco o como ingreso fijo), su categoría, medio de pago y fecha. Desde acá lo podés corregir, confirmar o borrar.'],
       'inv-total': ['Valor total', 'Lo que valen hoy todas tus inversiones activas juntas, con la última cotización de cada una.'],
       'inv-ganancia': ['Ganancia total', 'Cuánto ganaste o perdiste desde que hiciste cada inversión hasta hoy, en dinero y en porcentaje sobre lo que pusiste. Al lado, cuánto le ganás (o te gana) la inflación: se compara lo que valen hoy con lo que pusiste en pesos actualizado por la Unidad Indexada del BCU.'],
@@ -1081,13 +1081,13 @@
     const linea = e.ultimo_detectado
       ? `Último aviso: ${esc(e.ultimo_app || '')} · ${esc(hace(e.ultimo_detectado / 1000))}${e.pendientes ? ` · ${e.pendientes} por enviar` : ''}`
       : 'Todavía no llegó ningún aviso.';
-    // Solo las apps de la lista que están instaladas en este celular (Google Wallet casi siempre está)
-    let instaladas = null;
-    try { if (window.MFAndroid && window.MFAndroid.appsInstaladas) instaladas = JSON.parse(window.MFAndroid.appsInstaladas()); } catch (x) { instaladas = null; }
-    const visibles = APPS_AVISOS.filter(([k]) => !instaladas || !instaladas.length || instaladas.includes(k));
-    const apps = e.apps && window.MFAndroid && window.MFAndroid.ponerAppAvisos
-      ? `<div class="chips-cat" role="group" aria-label="Apps de las que se leen avisos">${visibles.map(([k, n]) =>
-        `<button type="button" data-accion="avisos-app" data-app="${k}" aria-pressed="${e.apps[k] !== false}">${esc(n)}</button>`).join('')}</div>`
+    // Las apps agregadas; el resto se agrega desde la lista completa (botón)
+    const puede = e.apps && window.MFAndroid && window.MFAndroid.ponerAppAvisos;
+    const agregadas = puede ? APPS_AVISOS.filter(([k]) => e.apps[k] === true).sort((a, b) => a[1].localeCompare(b[1], 'es')) : [];
+    const apps = puede ? `<div class="chips-cat" aria-label="Apps de las que se leen avisos">${agregadas.length
+        ? agregadas.map(([, n]) => `<button type="button" data-accion="avisos-elegir" aria-pressed="true">${esc(n)}</button>`).join('')
+        : '<span class="texto-apagado">Todavía no agregaste ninguna app.</span>'}</div>
+      <div class="acciones" style="justify-content:flex-start"><button type="button" class="boton sec" data-accion="avisos-elegir">${svg('mas', 18, 2.2)}Agregar o quitar apps</button></div>`
       : '';
     return `<section class="tarjeta pila con-ayuda" aria-labelledby="a-avisos-banco" style="grid-column:1/-1">
       <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-avisos-banco">Avisos de bancos y tarjetas</h2></div>${chip}</div>
@@ -3643,11 +3643,43 @@ ${selectorVista('data-vista-inv')}</div>
     'cerrar-aviso': () => { E.avisoCerrado = true; render(); },
     'cerrar-aviso-android': () => { try { localStorage.setItem('mf-aviso-android', '1'); } catch (e) { /* nada */ } render(); },
     'avisos-permiso': () => { if (window.MFAndroid) window.MFAndroid.pedirPermisoAvisos(); },
-    'avisos-app': (el) => {
-      if (!window.MFAndroid || !window.MFAndroid.ponerAppAvisos) return;
-      const activa = el.getAttribute('aria-pressed') !== 'true';
-      window.MFAndroid.ponerAppAvisos(el.dataset.app, activa);
-      el.setAttribute('aria-pressed', String(activa));
+    'avisos-elegir': () => {
+      const A = window.MFAndroid;
+      if (!A || !A.ponerAppAvisos) return;
+      const e = estadoAndroid() || {};
+      const activas = new Set(Object.keys(e.apps || {}).filter((k) => e.apps[k] === true));
+      const lista = APPS_AVISOS.slice().sort((a, b) => a[1].localeCompare(b[1], 'es'));
+      const filas = () => lista.map(([k, n]) => `<button type="button" class="fila-app" data-app="${k}" data-nombre="${esc(n.toLowerCase())}" aria-pressed="${activas.has(k)}">
+          <span>${esc(n)}</span><span class="fila-app-marca">${activas.has(k) ? svg('check', 18, 2.4) : svg('mas', 18, 2)}</span></button>`).join('');
+      abrirModal({
+        titulo: 'Apps de avisos', clase: 'chico',
+        cuerpo: `<label class="buscador" style="width:100%">${svg('buscar', 19)}<span class="oculto-visual">Buscar app</span>
+            <input type="search" data-foco placeholder="Buscar banco, tarjeta o billetera" autocomplete="off"></label>
+          <div class="lista-apps" role="group" aria-label="Apps">${filas()}</div>`,
+        pie: '<span class="espacio"></span><button type="submit" class="boton">Listo</button>',
+        alAbrir: (form) => {
+          const caja = form.querySelector('.lista-apps');
+          form.querySelector('input[type="search"]').addEventListener('input', (ev) => {
+            const q = ev.target.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            caja.querySelectorAll('.fila-app').forEach((b) => {
+              const n = b.dataset.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+              b.hidden = !!q && !n.includes(q);
+            });
+          });
+          caja.addEventListener('click', (ev) => {
+            const b = ev.target.closest('.fila-app');
+            if (!b) return;
+            const k = b.dataset.app;
+            const nueva = !activas.has(k);
+            A.ponerAppAvisos(k, nueva);
+            if (nueva) activas.add(k); else activas.delete(k);
+            b.setAttribute('aria-pressed', String(nueva));
+            b.querySelector('.fila-app-marca').innerHTML = nueva ? svg('check', 18, 2.4) : svg('mas', 18, 2);
+          });
+        },
+        alGuardar: async () => { cerrarModal(true); render(); },
+        alCerrar: () => render(),
+      });
     },
     'avisos-restringido': () => { if (window.MFAndroid) window.MFAndroid.abrirInfoApp(); },
     'ver-mov': (el) => {

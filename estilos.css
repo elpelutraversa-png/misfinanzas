@@ -1300,3 +1300,17 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
 .ga-eje-y.doble .ga-eje-tit b { background: var(--chip); color: var(--sec); }
 .ga-eje-y.doble .ga-eje-tit small { background: color-mix(in srgb, var(--graf-gastos, #5B8DEF) 18%, transparent); }
 .ga-tip .ga-tip-eje2 { color: var(--graf-gastos, #5B8DEF); font-weight: 600; }
+
+/* 2.7.2: lista de apps de avisos (modal con buscador) */
+.lista-apps { display: flex; flex-direction: column; max-height: min(52vh, 420px); overflow-y: auto; margin-top: calc(10px * var(--dens));
+  border: 1px solid var(--borde); border-radius: calc(11px * var(--redondeo)); }
+.fila-app { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; padding: 0 calc(16px * var(--dens));
+  background: transparent; border: 0; border-bottom: 1px solid var(--borde); color: var(--tinta); font-size: calc(16px * var(--letra)); text-align: left; cursor: pointer; }
+.fila-app:last-child { border-bottom: 0; }
+.fila-app:hover { background: var(--chip); }
+.fila-app[hidden] { display: none; }
+.fila-app-marca { display: inline-flex; color: var(--tinta-2); }
+.fila-app[aria-pressed="true"] { font-weight: 600; }
+.fila-app[aria-pressed="true"] .fila-app-marca { color: var(--sube, #2e9e5b); }
+.modal-cuerpo > .buscador { order: 0; flex: none; }
+.modal-cuerpo > .lista-apps { margin-top: 0; }
