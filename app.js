@@ -2426,7 +2426,9 @@ ${selectorVista('data-vista-inv')}</div>
           <span class="texto-apagado" style="font-size:calc(14px * var(--letra))">La primera vez se suben tus datos de esta PC (antes se guarda una copia). Después, cada cambio se guarda en la nube y aparece en el celular.</span>
         </form>`;
       }
-      return `<section class="tarjeta pila" aria-labelledby="a-nube" style="grid-column:1/-1">${titulo}${cuerpo}</section>`;
+      const cerrada = n.sesion_cerrada && E.nubeModo !== 'crear' && E.nubeModo !== 'enviado'
+        ? '<span class="chip ambar" style="white-space:normal;align-self:flex-start">Se cerró la sesión (por ejemplo, porque cambiaste la contraseña). Entrá de nuevo: tus datos siguen como estaban.</span>' : '';
+      return `<section class="tarjeta pila" aria-labelledby="a-nube" style="grid-column:1/-1">${titulo}${cerrada}${cuerpo}</section>`;
     }
     return `<section class="tarjeta pila" aria-labelledby="a-nube" style="grid-column:1/-1">${titulo}${estado}
       <div class="acciones" style="justify-content:flex-start;flex-wrap:wrap">
@@ -4200,7 +4202,9 @@ ${selectorVista('data-vista-inv')}</div>
         const r = await api('POST', '/nube/entrar', { correo: form.correo.value.trim(), clave: form.clave.value });
         if (window.mfCambioDeCuenta) window.mfCambioDeCuenta();
         form.clave.value = '';
-        if (r.resultado === 'nube_con_datos') {
+        if (r.resultado === 'reanudado') {
+          toast('Listo: la PC sigue sincronizada');
+        } else if (r.resultado === 'nube_con_datos') {
           const ok = await confirmar('La nube ya tiene datos', '¿Reemplazar los datos de esta PC por los de la nube? Antes se guarda una copia de los de esta PC en la carpeta de datos.', 'Usar los de la nube');
           if (ok) { await api('POST', '/nube/usar', {}); toast('Listo: esta PC ya usa los datos de la nube'); }
         } else {
