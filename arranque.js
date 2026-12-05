@@ -4,7 +4,7 @@
   'use strict';
   const URL_NUBE = 'https://qifxbfdpnxekqnucubql.supabase.co';
   const CLAVE = 'sb_publishable_jap8e4aV_PsGBoQPlUjCOQ_ZJIR8PUX';   // pública por diseño
-  const VERSION = '2.5.0';
+  const VERSION = '2.6.0';
   const CLAVE_SESION = 'mf-sesion';
 
   // --------------------------------------------------------------- sesión
@@ -17,16 +17,62 @@
     try { localStorage.setItem(CLAVE_SESION, JSON.stringify(sesion)); } catch (e) { /* sin almacenamiento */ }
   }
 
-  async function auth(tipo, cuerpo) {
-    const r = await fetch(`${URL_NUBE}/auth/v1/token?grant_type=${tipo}`, {
-      method: 'POST', headers: { apikey: CLAVE, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
-    const datos = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      const e = new Error(r.status === 400 ? 'Correo o contraseña incorrectos.' : 'No se pudo entrar (' + r.status + ').');
-      e.estado = r.status;
-      throw e;
+  // Errores de la nube en palabras simples
+  function errorAuth(estado, d) {
+    const c = String((d && (d.error_code || d.code || d.error)) || '') + ' ' + String((d && (d.msg || d.message || d.error_description)) || '');
+    let texto = 'No se pudo conectar (' + estado + '). Probá de nuevo.';
+    if (/email_not_confirmed|not confirmed/i.test(c)) texto = 'Falta confirmar tu correo: tocá el link del mail que te mandamos.';
+    else if (/invalid_credentials|invalid_grant|Invalid login/i.test(c)) texto = 'Correo o contraseña incorrectos.';
+    else if (/user_already_exists|already registered/i.test(c)) texto = 'Ya hay una cuenta con ese correo. Entrá con tu contraseña.';
+    else if (/weak_password|at least/i.test(c)) texto = 'La contraseña es muy corta: usá al menos 8 letras o números.';
+    else if (/email_address_invalid|invalid.*email|validate email/i.test(c)) texto = 'Ese correo no es válido.';
+    else if (/over_email_send_rate_limit|rate limit|too many/i.test(c) || estado === 429) texto = 'Se mandaron muchos mails seguidos. Esperá unos minutos y probá de nuevo.';
+    else if (/signup_disabled|Signups not allowed/i.test(c)) texto = 'Por ahora no se pueden crear cuentas nuevas.';
+    else if (estado === 400) texto = 'Correo o contraseña incorrectos.';
+    const e = new Error(texto);
+    e.estado = estado;
+    return e;
+  }
+
+  async function pedirAuth(ruta, cuerpo, metodo, acceso) {
+    let r;
+    try {
+      r = await fetch(`${URL_NUBE}/auth/v1/${ruta}`, {
+        method: metodo || 'POST', body: JSON.stringify(cuerpo),
+        headers: Object.assign({ apikey: CLAVE, 'Content-Type': 'application/json' },
+                               acceso ? { Authorization: 'Bearer ' + acceso } : {}) });
+    } catch (e) { const x = new Error('Sin conexión. Revisá internet y probá de nuevo.'); x.estado = 0; throw x; }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw errorAuth(r.status, d);
+    return d;
+  }
+  const auth = (tipo, cuerpo) => pedirAuth('token?grant_type=' + tipo, cuerpo);
+  const volverA = () => location.origin + location.pathname;       // a dónde lleva el link del mail
+  async function crearCuenta(correo, clave) {
+    const d = await pedirAuth('signup?redirect_to=' + encodeURIComponent(volverA()), { email: correo, password: clave });
+    if (d && d.access_token) return d;                               // sin confirmación por mail: entra directo
+    if (d && d.identities && d.identities.length === 0) throw errorAuth(422, { error_code: 'user_already_exists' });
+    return null;                                                     // hay que confirmar el correo
+  }
+  const recuperar = (correo) => pedirAuth('recover?redirect_to=' + encodeURIComponent(volverA()), { email: correo });
+
+  // Link del mail (confirmar cuenta o cambiar contraseña): la nube vuelve con los datos en el "#"
+  let desdeMail = null;
+  (function leerLinkDelMail() {
+    const h = location.hash || '';
+    if (!/access_token=|error_description=/.test(h)) return;
+    const p = new URLSearchParams(h.replace(/^#\/?/, ''));
+    if (p.get('error_description')) {
+      desdeMail = { error: /expired|invalid/i.test(p.get('error_description'))
+        ? 'El link venció o ya se usó. Pedí uno nuevo.' : p.get('error_description').replace(/\+/g, ' ') };
+    } else {
+      desdeMail = { tipo: p.get('type') || '', r: { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'),
+                    expires_in: Number(p.get('expires_in')) || 3600 } };
     }
-    return datos;
+    try { history.replaceState(null, '', location.pathname + location.search + '#/'); } catch (e) { location.hash = '#/'; }
+  })();
+  function correoDelToken(t) {
+    try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || ''; } catch (e) { return ''; }
   }
 
   let renovando = null;
@@ -69,6 +115,7 @@
   }
 
   // -------------------------------------------------------------- pantalla
+  const LOGO = '<span style="width:56px;height:56px;border-radius:16px;background:var(--marca-fondo,#1F1F1F);display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V11M11 19V5M17 19v-9"/></svg></span>';
   let capa = null;
   function pantalla(modo, texto) {
     if (!capa) {
@@ -78,7 +125,7 @@
       capa.style.cssText = 'position:fixed;inset:0;z-index:100;background:var(--fondo,#F7F6F3);display:flex;align-items:center;justify-content:center;padding:24px;font-family:var(--fuente,system-ui)';
       document.body.appendChild(capa);
     }
-    const logo = '<span style="width:56px;height:56px;border-radius:16px;background:var(--marca-fondo,#1F1F1F);display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V11M11 19V5M17 19v-9"/></svg></span>';
+    const logo = LOGO;
     if (modo === 'cargando' || modo === 'error') {
       capa.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;max-width:360px">${logo}
         <h1 style="margin:0;font-size:24px">Mis finanzas</h1>
@@ -91,29 +138,88 @@
       if (s) s.onclick = () => salir();
       return;
     }
-    capa.innerHTML = `<form id="mf-login" style="display:flex;flex-direction:column;gap:16px;width:min(380px,100%)" novalidate>
-        <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">${logo}
-          <h1 style="margin:0;font-size:26px">Mis finanzas</h1>
-          <p style="margin:0;color:var(--sec,#55534E)">Entrá con tu usuario de la nube</p></div>
-        <label class="campo"><span>Correo</span><input name="correo" type="email" autocomplete="username" required></label>
-        <label class="campo"><span>Contraseña</span><input name="clave" type="password" autocomplete="current-password" required></label>
-        <p id="mf-error" role="alert" style="margin:0;color:var(--baja,#C0392B);min-height:1.2em">${texto || ''}</p>
-        <button type="submit" class="boton">Entrar</button>
-      </form>`;
+    formularioCuenta(modo, texto);
+  }
+
+  const campo = (nombre, etiqueta, tipo, auto, ayuda) =>
+    `<label class="campo"><span>${etiqueta}</span><input name="${nombre}" type="${tipo}" autocomplete="${auto}" required>${ayuda ? `<span class="ayuda">${ayuda}</span>` : ''}</label>`;
+  const esc = (t) => String(t || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nota = (t) => `<p style="margin:0;text-align:center;color:var(--sec,#55534E);font-size:14px">${t}</p>`;
+
+  // modo: 'login' | 'crear' | 'enviado' | 'recuperar' | 'recuperar-enviado' | 'nueva-clave'
+  function formularioCuenta(modo, texto, correo) {
+    const cab = `<div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">${LOGO}
+      <h1 style="margin:0;font-size:26px">Mis finanzas</h1></div>`;
+    const pestanas = `<div class="segmentado ancho" role="tablist">
+      <button type="button" data-ir="login" aria-pressed="${modo === 'login'}">Entrar</button>
+      <button type="button" data-ir="crear" aria-pressed="${modo === 'crear'}">Crear cuenta</button></div>`;
+    const err = `<p id="mf-error" role="alert" style="margin:0;color:var(--baja,#C0392B);min-height:1.2em;text-align:center">${texto || ''}</p>`;
+    let cuerpo = '';
+    if (modo === 'login') {
+      cuerpo = pestanas + campo('correo', 'Correo', 'email', 'username') + campo('clave', 'Contraseña', 'password', 'current-password')
+        + err + '<button type="submit" class="boton">Entrar</button><button type="button" class="boton texto" data-ir="recuperar">¿Olvidaste tu contraseña?</button>';
+    } else if (modo === 'crear') {
+      cuerpo = pestanas + campo('correo', 'Correo', 'email', 'username')
+        + campo('clave', 'Contraseña', 'password', 'new-password', 'Mínimo 8 letras o números')
+        + campo('clave2', 'Repetí la contraseña', 'password', 'new-password')
+        + err + '<button type="submit" class="boton">Crear cuenta</button>' + nota('Te mandamos un mail para confirmar.');
+    } else if (modo === 'enviado' || modo === 'recuperar-enviado') {
+      cuerpo = `<h2 style="margin:0;font-size:20px;text-align:center">Revisá tu correo</h2>`
+        + nota(modo === 'enviado'
+          ? `Te mandamos un mail a <b>${esc(correo)}</b>. Tocá el link para confirmar tu cuenta y después entrá acá.`
+          : `Si hay una cuenta con <b>${esc(correo)}</b>, te llegó un mail para elegir una contraseña nueva.`)
+        + nota('Si no aparece, mirá en Spam.') + err
+        + '<button type="button" class="boton" data-ir="login">Ir a entrar</button>';
+    } else if (modo === 'recuperar') {
+      cuerpo = `<h2 style="margin:0;font-size:20px;text-align:center">Cambiar contraseña</h2>`
+        + nota('Te mandamos un mail con un link para elegir una nueva.')
+        + campo('correo', 'Correo', 'email', 'username') + err
+        + '<button type="submit" class="boton">Mandar mail</button><button type="button" class="boton texto" data-ir="login">Volver</button>';
+    } else if (modo === 'nueva-clave') {
+      cuerpo = `<h2 style="margin:0;font-size:20px;text-align:center">Elegí tu contraseña nueva</h2>`
+        + campo('clave', 'Contraseña nueva', 'password', 'new-password', 'Mínimo 8 letras o números')
+        + campo('clave2', 'Repetí la contraseña', 'password', 'new-password') + err
+        + '<button type="submit" class="boton">Guardar y entrar</button>';
+    }
+    capa.innerHTML = `<form id="mf-login" style="display:flex;flex-direction:column;gap:16px;width:min(380px,100%)" novalidate>${cab}${cuerpo}</form>`;
     const f = capa.querySelector('#mf-login');
+    f.querySelectorAll('[data-ir]').forEach((b) => {
+      b.onclick = () => formularioCuenta(b.dataset.ir, '', f.correo ? f.correo.value.trim() : correo);
+    });
+    if (f.correo && correo) f.correo.value = correo;
+    const primero = f.querySelector('input');
+    if (primero && !primero.value) setTimeout(() => primero.focus(), 50);
     f.onsubmit = async (ev) => {
       ev.preventDefault();
-      const boton = f.querySelector('button');
+      const boton = f.querySelector('button[type="submit"]');
+      const mostrar = (t) => { capa.querySelector('#mf-error').textContent = t; };
+      const correoF = f.correo ? f.correo.value.trim() : '';
+      if (f.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoF)) { mostrar('Escribí un correo válido.'); return; }
+      if (f.clave2) {
+        if (f.clave.value.length < 8) { mostrar('La contraseña tiene que tener al menos 8 letras o números.'); return; }
+        if (f.clave.value !== f.clave2.value) { mostrar('Las dos contraseñas no coinciden.'); return; }
+      } else if (f.clave && !f.clave.value) { mostrar('Escribí tu contraseña.'); return; }
+      const textoBoton = boton.textContent;
       boton.disabled = true;
-      boton.textContent = 'Entrando…';
+      boton.textContent = 'Un momento…';
       try {
-        const correo = f.correo.value.trim();
-        guardarSesion(await auth('password', { email: correo, password: f.clave.value }), correo);
-        arrancar();
+        if (modo === 'login') {
+          guardarSesion(await auth('password', { email: correoF, password: f.clave.value }), correoF);
+          arrancar();
+        } else if (modo === 'crear') {
+          const r = await crearCuenta(correoF, f.clave.value);
+          if (r) { guardarSesion(r, correoF); arrancar(); } else formularioCuenta('enviado', '', correoF);
+        } else if (modo === 'recuperar') {
+          await recuperar(correoF);
+          formularioCuenta('recuperar-enviado', '', correoF);
+        } else if (modo === 'nueva-clave') {
+          await pedirAuth('user', { password: f.clave.value }, 'PUT', await token());
+          arrancar();
+        }
       } catch (e) {
-        capa.querySelector('#mf-error').textContent = e.message;
+        mostrar(e.message);
         boton.disabled = false;
-        boton.textContent = 'Entrar';
+        boton.textContent = textoBoton;
       }
     };
   }
@@ -131,9 +237,7 @@
       tareasDeFondo();
       registrarAndroid();
     } catch (e) {
-      const sinNube = /todavía no tiene datos/.test(e.message);
-      pantalla('error', sinNube ? 'La nube todavía no tiene tus datos. Conectá primero la PC (Ajustes → Nube).'
-        : 'No se pudo arrancar: ' + e.message);
+      pantalla('error', 'No se pudo arrancar: ' + e.message);
     }
   }
 
@@ -182,5 +286,14 @@
   };
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  document.addEventListener('DOMContentLoaded', () => { if (sesion) arrancar(); else pantalla('login'); });
+  document.addEventListener('DOMContentLoaded', () => {
+    if (desdeMail && desdeMail.error) { pantalla('login', desdeMail.error); return; }
+    if (desdeMail && desdeMail.r.access_token) {
+      guardarSesion(desdeMail.r, correoDelToken(desdeMail.r.access_token));
+      if (desdeMail.tipo === 'recovery') { pantalla('nueva-clave'); return; }
+      arrancar();                                   // cuenta recién confirmada: entra directo
+      return;
+    }
+    if (sesion) arrancar(); else pantalla('login');
+  });
 })();

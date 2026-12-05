@@ -3663,7 +3663,7 @@ ${selectorVista('data-vista-inv')}</div>
     'nube-salir': async () => {
       const ok = await confirmar('¿Desconectar esta PC de la nube?', 'Tus datos quedan en esta PC y en la nube, pero dejan de sincronizarse hasta que vuelvas a conectar.', 'Desconectar');
       if (!ok) return;
-      try { await api('POST', '/nube/salir', {}); toast('PC desconectada de la nube'); await refrescar(); }
+      try { await api('POST', '/nube/salir', {}); if (window.mfCambioDeCuenta) window.mfCambioDeCuenta(); toast('PC desconectada de la nube'); await refrescar(); }
       catch (e) { toast(e.message, true); }
     },
     'nube-salir-web': async () => {
@@ -3860,7 +3860,7 @@ ${selectorVista('data-vista-inv')}</div>
     window.addEventListener('hashchange', () => { raiz.classList.remove('fab-oculto'); ultimo = 0; });
   })();
 
-  // Avisos al instante de la nube (Supabase Realtime, canal "mf"): si llega un mensaje de WhatsApp se carga
+  // Avisos al instante de la nube (Supabase Realtime, canal "mf:<usuario>"): si llega un mensaje de WhatsApp se carga
   // en el momento, y si otro dispositivo guardó algo se trae en el momento. El aviso no trae datos.
   // Si la conexión se corta se reconecta sola; las revisiones periódicas siguen como respaldo.
   (() => {
@@ -3884,14 +3884,23 @@ ${selectorVista('data-vista-inv')}</div>
         window.dispatchEvent(new Event('mf-novedades'));
       }, tipo === 'mensaje' ? 100 : 500);
     }
-    function conectar() {
+    // Canal propio de cada usuario ("mf:<id>"); sin sesión de la nube, el canal viejo "mf" (dueño original)
+    let canal = null;
+    async function averiguarCanal() {
+      try { const n = await api('GET', '/nube'); canal = n && n.usuario ? 'mf:' + n.usuario : 'mf'; }
+      catch (e) { canal = null; }
+      return canal;
+    }
+    async function conectar() {
       clearTimeout(reintento);
+      if (ws && ws.readyState <= 1) return;
+      if (!canal && !(await averiguarCanal())) { reintentar(); return; }
       if (ws && ws.readyState <= 1) return;
       try { ws = new WebSocket(DIRECCION); } catch (e) { reintentar(); return; }
       ws.onopen = () => {
         espera = 2000;
         ref += 1;
-        enviarWs({ topic: 'realtime:mf', event: 'phx_join', ref: String(ref), join_ref: String(ref),
+        enviarWs({ topic: 'realtime:' + canal, event: 'phx_join', ref: String(ref), join_ref: String(ref),
           payload: { config: { broadcast: { self: false }, presence: { key: '' }, postgres_changes: [], private: false } } });
         clearInterval(latido);
         latido = setInterval(() => { ref += 1; enviarWs({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(ref) }); }, 25000);
@@ -3912,6 +3921,7 @@ ${selectorVista('data-vista-inv')}</div>
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) conectar(); });
     window.addEventListener('online', () => { espera = 2000; conectar(); });
+    window.mfCambioDeCuenta = () => { canal = null; try { if (ws) ws.close(); } catch (e) { /* nada */ } };
     setTimeout(conectar, 1500);
   })();
 
@@ -4085,6 +4095,7 @@ ${selectorVista('data-vista-inv')}</div>
         await guardarCorreo(form);
       } else if (tipo === 'nube') {
         const r = await api('POST', '/nube/entrar', { correo: form.correo.value.trim(), clave: form.clave.value });
+        if (window.mfCambioDeCuenta) window.mfCambioDeCuenta();
         form.clave.value = '';
         if (r.resultado === 'nube_con_datos') {
           const ok = await confirmar('La nube ya tiene datos', '¿Reemplazar los datos de esta PC por los de la nube? Antes se guarda una copia de los de esta PC en la carpeta de datos.', 'Usar los de la nube');
