@@ -4,7 +4,7 @@
   'use strict';
   const URL_NUBE = 'https://qifxbfdpnxekqnucubql.supabase.co';
   const CLAVE = 'sb_publishable_jap8e4aV_PsGBoQPlUjCOQ_ZJIR8PUX';   // pública por diseño
-  const VERSION = '2.8.5';
+  const VERSION = '2.8.6';
   const CLAVE_SESION = 'mf-sesion';
 
   // --------------------------------------------------------------- sesión

@@ -823,7 +823,7 @@
           <span class="kpi-valor${claseTotal}">${esc(dinero(cv(tt.total), mon, { redondo: true }))}</span>
           <div class="kpi-pie">${pieTotal}</div>`,
       'kpi-gastado': () => `<span class="kpi-etiqueta">${esc(etqGasto)}</span>
-          <span class="kpi-valor">${esc(dinero(cv(r.gastos), mon, { redondo: true }))}</span>
+          <span class="kpi-valor gastado">${esc(dinero(cv(r.gastos), mon, { redondo: true }))}</span>
           <div class="kpi-pie">${pieGasto}</div>`,
       'kpi-ingresos': () => `<span class="kpi-etiqueta">${esc(etqIngreso)}</span>
           <span class="kpi-valor">${esc(dinero(cv(r.ingresos), mon, { redondo: true }))}</span>
