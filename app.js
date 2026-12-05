@@ -215,7 +215,7 @@
       'c-inversiones': ['Mis inversiones', 'Tus inversiones activas con lo que valen hoy. La barra y el número gris (por ejemplo 34%) dicen qué parte del total de tus inversiones es cada una; el número en verde o rojo es cuánto rindió desde que la cargaste.'],
       'mov-tira': ['Totales de la lista', `Cuántos movimientos hay ${per}, cuánto suman los gastos y los ingresos, el balance (ingresos menos gastos) y cuántos llegaron del mail del banco y esperan que los revises. Si usás filtros o la búsqueda, los totales son de lo que queda a la vista.`],
       'mov-lista': ['Movimientos', `Todos tus movimientos ${per}, agrupados por día${vm ? '' : ' y por mes'}, con el balance de cada día al lado de la fecha. Tocá uno para ver el detalle a la derecha.`],
-      'avisos-android': ['Avisos de bancos y tarjetas', 'La app lee solo las notificaciones de las apps marcadas (bancos, tarjetas y Google Wallet) y anota sola cada compra, pago o transferencia, aunque la app esté cerrada. Tocá una app para dejar de leerla. Si la misma compra la avisan Google Wallet y el banco, se anota una sola vez. Lo que no entiende queda Por revisar. Las promociones y los códigos se ignoran. Si el mismo movimiento llega también por el mail del banco, no se duplica. Si Android dice "ajuste restringido", entrá a la info de la app, tocá los tres puntos de arriba y "Permitir ajustes restringidos", y después volvé a dar el permiso.'],
+      'avisos-android': ['Avisos de bancos y tarjetas', 'La app lee solo las notificaciones de las apps marcadas (bancos, tarjetas, financieras y billeteras; se muestran las que tenés instaladas) y anota sola cada compra, pago o transferencia, aunque la app esté cerrada. Tocá una app para dejar de leerla. Si la misma compra la avisan Google Wallet y el banco, se anota una sola vez. Lo que no entiende queda Por revisar. Las promociones y los códigos se ignoran. Si el mismo movimiento llega también por el mail del banco, no se duplica. Si Android dice "ajuste restringido", entrá a la info de la app, tocá los tres puntos de arriba y "Permitir ajustes restringidos", y después volvé a dar el permiso.'],
       'mov-detalle': ['Detalle del movimiento', 'Todo sobre el movimiento elegido: cómo llegó (a mano, del mail del banco o como ingreso fijo), su categoría, medio de pago y fecha. Desde acá lo podés corregir, confirmar o borrar.'],
       'inv-total': ['Valor total', 'Lo que valen hoy todas tus inversiones activas juntas, con la última cotización de cada una.'],
       'inv-ganancia': ['Ganancia total', 'Cuánto ganaste o perdiste desde que hiciste cada inversión hasta hoy, en dinero y en porcentaje sobre lo que pusiste. Al lado, cuánto le ganás (o te gana) la inflación: se compara lo que valen hoy con lo que pusiste en pesos actualizado por la Unidad Indexada del BCU.'],
@@ -1072,9 +1072,7 @@
       <button type="button" class="boton-icono" data-accion="cerrar-aviso-android" aria-label="Ocultar aviso">${svg('x', 18, 2)}</button></div>`;
   }
   // Apps de las que se leen avisos (mismas claves que LectorAvisos.java y avisos.py)
-  const APPS_AVISOS = [['prex', 'Prex'], ['brou', 'BROU'], ['itau', 'Itaú'], ['santander', 'Santander'], ['bbva', 'BBVA'],
-    ['scotiabank', 'Scotiabank'], ['hsbc', 'HSBC'], ['oca', 'OCA'], ['mercadopago', 'Mercado Pago'], ['midinero', 'Midinero'],
-    ['wallet', 'Google Wallet']];
+  const APPS_AVISOS = [['prex', 'Prex'], ['brou', 'BROU'], ['itau', 'Itaú'], ['santander', 'Santander'], ['bbva', 'BBVA'], ['scotiabank', 'Scotiabank'], ['hsbc', 'HSBC'], ['heritage', 'Heritage'], ['citi', 'Citi'], ['bna', 'Banco Nación'], ['bhu', 'BHU'], ['bandes', 'Bandes'], ['oca', 'OCA'], ['cabal', 'Cabal'], ['creditel', 'Creditel'], ['anda', 'ANDA'], ['passcard', 'Passcard'], ['creditosdirectos', 'Créditos Directos'], ['pronto', 'Pronto!'], ['clubdeleste', 'Club del Este'], ['lider', 'Lider'], ['diners', 'Diners Club'], ['amex', 'American Express'], ['fucac', 'Fucac'], ['mercadopago', 'Mercado Pago'], ['midinero', 'Midinero'], ['wallet', 'Google Wallet'], ['samsung', 'Samsung Wallet']];
   function seccionAvisosAndroid() {
     const e = estadoAndroid();
     if (!e) return '';
@@ -1083,8 +1081,12 @@
     const linea = e.ultimo_detectado
       ? `Último aviso: ${esc(e.ultimo_app || '')} · ${esc(hace(e.ultimo_detectado / 1000))}${e.pendientes ? ` · ${e.pendientes} por enviar` : ''}`
       : 'Todavía no llegó ningún aviso.';
+    // Solo las apps de la lista que están instaladas en este celular (Google Wallet casi siempre está)
+    let instaladas = null;
+    try { if (window.MFAndroid && window.MFAndroid.appsInstaladas) instaladas = JSON.parse(window.MFAndroid.appsInstaladas()); } catch (x) { instaladas = null; }
+    const visibles = APPS_AVISOS.filter(([k]) => !instaladas || !instaladas.length || instaladas.includes(k));
     const apps = e.apps && window.MFAndroid && window.MFAndroid.ponerAppAvisos
-      ? `<div class="chips-cat" role="group" aria-label="Apps de las que se leen avisos">${APPS_AVISOS.map(([k, n]) =>
+      ? `<div class="chips-cat" role="group" aria-label="Apps de las que se leen avisos">${visibles.map(([k, n]) =>
         `<button type="button" data-accion="avisos-app" data-app="${k}" aria-pressed="${e.apps[k] !== false}">${esc(n)}</button>`).join('')}</div>`
       : '';
     return `<section class="tarjeta pila con-ayuda" aria-labelledby="a-avisos-banco" style="grid-column:1/-1">
