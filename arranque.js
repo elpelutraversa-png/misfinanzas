@@ -4,7 +4,7 @@
   'use strict';
   const URL_NUBE = 'https://qifxbfdpnxekqnucubql.supabase.co';
   const CLAVE = 'sb_publishable_jap8e4aV_PsGBoQPlUjCOQ_ZJIR8PUX';   // pública por diseño
-  const VERSION = '2.7.3';
+  const VERSION = '2.8.0';
   const CLAVE_SESION = 'mf-sesion';
 
   // --------------------------------------------------------------- sesión
@@ -82,7 +82,7 @@
     if (!renovando) {
       renovando = auth('refresh_token', { refresh_token: sesion.refresh })
         .then((r) => guardarSesion(r))
-        .catch((e) => { if (e.estado === 400 || e.estado === 401) { salir(); } throw e; })
+        .catch((e) => { if (e.estado === 400 || e.estado === 401) { sesionCerrada(); } throw e; })
         .finally(() => { renovando = null; });
     }
     try { await renovando; } catch (e) {
@@ -231,6 +231,12 @@
   async function arrancar() {
     pantalla('cargando', 'Cargando…');
     try {
+      const previa = cuentaPrevia();
+      if (previa) {
+        // Entró de nuevo después de que se cerró la sesión: misma cuenta = sigue con sus datos; otra = empieza de cero
+        if (previa.usuario && sesion && usuarioDe(sesion.acceso) !== previa.usuario) await enviar({ tipo: 'olvidar' });
+        try { localStorage.removeItem(CLAVE_PREVIA); } catch (e) { /* nada */ }
+      }
       await enviar({ tipo: 'iniciar', version: VERSION });
       if (capa) { capa.remove(); capa = null; }
       avisarListo();
@@ -254,7 +260,22 @@
     } catch (e) { /* se reintenta la próxima vez que se abra */ }
   }
 
+  // La nube cerró la sesión (p. ej. se cambió la contraseña en otro dispositivo): se pide entrar de nuevo
+  // SIN borrar los datos de este celular. Si después entra otra cuenta, ahí sí se borran (ver arrancar).
+  const CLAVE_PREVIA = 'mf-cuenta-previa';
+  const usuarioDe = (t) => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || ''; } catch (e) { return ''; } };
+  function sesionCerrada() {
+    try {
+      if (sesion) localStorage.setItem(CLAVE_PREVIA, JSON.stringify({ usuario: usuarioDe(sesion.acceso), correo: sesion.correo }));
+      localStorage.removeItem(CLAVE_SESION);
+    } catch (e) { /* nada */ }
+    sesion = null;
+    location.reload();
+  }
+  function cuentaPrevia() { try { return JSON.parse(localStorage.getItem(CLAVE_PREVIA) || 'null'); } catch (e) { return null; } }
+
   function salir() {
+    try { localStorage.removeItem(CLAVE_PREVIA); } catch (e) { /* nada */ }
     try { localStorage.removeItem(CLAVE_SESION); } catch (e) { /* nada */ }
     sesion = null;
     enviar({ tipo: 'olvidar' }).finally(() => location.reload());
@@ -294,6 +315,14 @@
       arrancar();                                   // cuenta recién confirmada: entra directo
       return;
     }
-    if (sesion) arrancar(); else pantalla('login');
+    if (sesion) { arrancar(); return; }
+    const previa = cuentaPrevia();
+    if (previa) {
+      pantalla('login', 'Se cerró la sesión (por ejemplo, porque cambiaste la contraseña). Entrá de nuevo: tus datos siguen como estaban.');
+      const f = document.querySelector('#mf-login');
+      if (f && f.correo && previa.correo) f.correo.value = previa.correo;
+      return;
+    }
+    pantalla('login');
   });
 })();

@@ -163,7 +163,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--acento-texto); }
 a:hover { color: var(--acento-texto); text-decoration: underline; }
 svg { flex: none; }
-.oculto-visual { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.oculto-visual { position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
 /* ------------------------------------------------------------ estructura */
 .app {
@@ -1314,3 +1314,22 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
 .fila-app[aria-pressed="true"] .fila-app-marca { color: var(--sube, #2e9e5b); }
 .modal-cuerpo > .buscador { order: 0; flex: none; }
 .modal-cuerpo > .lista-apps { margin-top: 0; }
+
+/* 2.7.4: buscador de la app */
+.buscar-app { display: flex; align-items: center; gap: 10px; width: 100%; height: 42px; padding: 0 12px; margin-top: calc(14px * var(--dens));
+  background: var(--tarjeta); border: 1px solid var(--borde); border-radius: calc(11px * var(--redondeo)); color: var(--sec);
+  font-size: calc(15px * var(--letra)); cursor: pointer; text-align: left; }
+.buscar-app:hover { border-color: var(--borde-control); color: var(--tinta); }
+.buscar-app span { flex: 1; }
+.buscar-app kbd { font: inherit; font-size: 12px; padding: 2px 6px; border: 1px solid var(--borde); border-radius: 6px; color: var(--sec); }
+.hoja-mas .buscar-app { margin: 0 0 12px; }
+.destacado { outline: 3px solid var(--acento) !important; outline-offset: 3px; transition: outline-color .3s; }
+@media (max-width: 760px) { .lateral .buscar-app { display: none; } }
+
+/* 2.7.4: avisos de vencimientos en la barra de Vencimientos; valores a mano en Cotizaciones */
+.aviso-dias { display: flex; align-items: center; gap: 8px; color: var(--sec); font-size: calc(15px * var(--letra)); }
+.aviso-dias input { width: 64px; height: 38px; padding: 0 10px; border: 1px solid var(--borde-control); border-radius: calc(9px * var(--redondeo));
+  background: var(--tarjeta); color: var(--tinta); font-size: calc(15px * var(--letra)); }
+.cot-manual { display: flex; flex-direction: column; gap: 10px; margin-top: calc(14px * var(--dens)); padding-top: calc(14px * var(--dens)); border-top: 1px solid var(--borde); }
+.cot-manual .campo-linea { display: flex; gap: 10px; flex-wrap: wrap; }
+.cot-manual .campo { flex: 1; min-width: 120px; }

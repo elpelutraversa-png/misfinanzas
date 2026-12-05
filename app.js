@@ -2040,8 +2040,9 @@ ${selectorVista('data-vista-inv')}</div>
     return (v) => dinero(v, moneda || 'USD');
   }
   async function paginaCotizaciones(id) {
-    const d = await api('GET', '/cotizaciones/lista');
+    const [d, est] = await Promise.all([api('GET', '/cotizaciones/lista'), cargarBase()]);
     if (!vigente(id)) return;
+    const aj = est.ajustes || {};
     E.datos.cot = d;
     if (!E.cotSel || !d.items.some((c) => c.clave === E.cotSel)) E.cotSel = d.items[0].clave;
     const sel = d.items.find((c) => c.clave === E.cotSel);
@@ -2063,7 +2064,15 @@ ${selectorVista('data-vista-inv')}</div>
         </div>
       </header>
       <div class="cot-cuerpo">
-        <nav class="tarjeta cot-lista con-ayuda" aria-label="Cotizaciones que sigue la app">${d.items.map(item).join('')}${ayuda('cot-lista')}</nav>
+        <nav class="tarjeta cot-lista con-ayuda" aria-label="Cotizaciones que sigue la app">${d.items.map(item).join('')}
+          <form class="cot-manual" id="cot-manual" data-form="manuales">
+            <span class="seccion-titulo">Valores a mano (opcional)</span>
+            <div class="campo-linea">
+              <label class="campo"><span>Dólar en pesos</span><input name="manual_usd_uyu" inputmode="decimal" placeholder="Automático" value="${esc(editable(aj.manual_usd_uyu))}"></label>
+              <label class="campo"><span>Unidad Indexada</span><input name="manual_ui" inputmode="decimal" placeholder="Automático" value="${esc(editable(aj.manual_ui))}"></label>
+            </div>
+            <button type="submit" class="boton sec chico" style="align-self:flex-start">Guardar</button></form>
+          ${ayuda('cot-lista')}</nav>
         <section class="tarjeta cot-grafico con-ayuda" id="cot-grafico" aria-label="Gráfica de la cotización">${cargandoGrafico()}${ayuda('cot-grafico')}</section>
       </div>`;
     pintarGraficoCot(id);
@@ -2126,7 +2135,10 @@ ${selectorVista('data-vista-inv')}</div>
     principal.className = 'principal p-simple';
     principal.innerHTML = `<header class="encabezado">
         <div class="encabezado-texto"><h1>Vencimientos</h1></div>
-        <div class="acciones"><div class="chips-filtro" role="group" aria-label="Mostrar">${chip('todos', 'Todos')}${chip('inversion', 'Inversiones')}${chip('tarjeta', 'Tarjetas')}${chip('cobro', 'Cobros')}</div></div>
+        <div class="acciones"><div class="chips-filtro" role="group" aria-label="Mostrar">${chip('todos', 'Todos')}${chip('inversion', 'Inversiones')}${chip('tarjeta', 'Tarjetas')}${chip('cobro', 'Cobros')}</div>
+          <form class="aviso-dias" id="venc-aviso" data-form="dias-aviso" title="Cuántos días antes de cada vencimiento te avisa la app">
+            <label for="dias-aviso">Avisarme</label><input id="dias-aviso" name="dias" type="number" min="0" max="60" inputmode="numeric" value="${esc(String(d.dias_aviso ?? 3))}">
+            <span>días antes</span><button type="submit" class="boton sec chico">Guardar</button></form></div>
       </header>
       <section class="tarjeta desplazable con-ayuda" aria-label="Lista de vencimientos">${cuerpo}${ayuda('vencimientos')}</section>`;
   }
@@ -2693,20 +2705,6 @@ ${selectorVista('data-vista-inv')}</div>
       ES_WEB ? null : api('GET', '/whatsapp'), api('GET', '/nube')]);
     if (!vigente(id)) return;
     const a = est.ajustes;
-    const c = est.cotizaciones;
-    const nombreClave = (clave) => {
-      if (clave === 'USD_UYU') return 'Dólar (en pesos)';
-      if (clave === 'UI') return 'Unidad Indexada';
-      if (clave.startsWith('PRECIO:')) return clave.slice(7);
-      if (clave.startsWith('CRIPTO:')) return clave.slice(7) + ' (cripto)';
-      return clave;
-    };
-    const filas = c.lista.length ? c.lista.map((f) => `<tr><td style="font-weight:500">${esc(nombreClave(f.clave))}</td>
-        <td class="der nw" style="font-weight:600">${esc(f.clave === 'UI' ? numeroTexto(f.valor, 4) : dinero(f.valor, f.clave === 'USD_UYU' ? 'UYU' : (f.moneda || 'USD')))}</td>
-        <td class="sec">${esc(f.fuente || '—')}</td><td class="sec nw">${esc(f.fecha_dato ? fechaCorta(f.fecha_dato, true) : '—')}</td><td class="sec nw">${esc(momentoRelativo(f.actualizado_en))}</td></tr>`).join('')
-      : '<tr><td colspan="5" class="sec">Todavía no se descargó ninguna cotización. Revisá tu conexión a internet y tocá "Actualizar ahora".</td></tr>';
-    const errores = c.ultimo_informe && c.ultimo_informe.errores && c.ultimo_informe.errores.length
-      ? `<span class="texto-apagado">Último intento con problemas: ${esc(c.ultimo_informe.errores.map((e) => nombreClave(e.clave)).join(', '))}. Se usan los últimos valores guardados.</span>` : '';
     principal.className = 'principal p-simple';
     principal.innerHTML = `<header class="encabezado"><div class="encabezado-texto"><span class="encabezado-sub">Versión ${esc(est.version)}</span><h1>Ajustes</h1></div></header>
       <div class="desplazable"><div class="dos-mitades">
@@ -2731,31 +2729,6 @@ ${selectorVista('data-vista-inv')}</div>
           <div class="acciones"><button type="button" class="boton" data-accion="respaldar">${svg('escudo', 18)}Respaldar ahora</button>
             <button type="button" class="boton sec" data-accion="abrir-carpeta" data-valor="respaldo">${svg('carpeta', 18)}Abrir carpeta</button></div>
           <span class="texto-apagado">Para recuperar los datos: cerrá la app, copiá <strong>finanzas-respaldo.db</strong> a la carpeta <strong>datos</strong> y renombralo a <strong>finanzas.db</strong>.</span>
-        </section>
-        <section class="tarjeta pila" aria-labelledby="a-cot">
-          <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-cot">Cotizaciones</h2></div>
-            <span style="display:flex;gap:8px;align-items:center"><a class="boton texto chico" href="#/cotizaciones">${svg('tendencia', 17)}Ver gráficas</a>
-            <button type="button" class="boton sec chico" data-accion="actualizar-cot">${svg('refrescar', 17)}Actualizar ahora</button></span></div>
-          <div class="tabla-caja"><table class="tabla borde-0 tabla-cot"><thead><tr><th scope="col">Dato</th><th scope="col" class="der">Valor</th><th scope="col">Fuente</th><th scope="col">Del día</th><th scope="col">Descargado</th></tr></thead><tbody>${filas}</tbody></table></div>
-          ${errores}
-          <div class="ajuste-fila"><span class="seccion-titulo">Valores a mano (opcional)</span>
-            <form class="campo-linea" data-form="manuales">
-              <label class="campo" style="flex:1;min-width:150px"><span>Dólar en pesos</span><input name="manual_usd_uyu" inputmode="decimal" placeholder="Automático" value="${esc(editable(a.manual_usd_uyu))}"></label>
-              <label class="campo" style="flex:1;min-width:150px"><span>Unidad Indexada</span><input name="manual_ui" inputmode="decimal" placeholder="Automático" value="${esc(editable(a.manual_ui))}"></label>
-              <button type="submit" class="boton sec">Guardar</button></form></div>
-        </section>
-        <section class="tarjeta pila" aria-labelledby="a-avisos">
-          <div class="tarjeta-titulos"><h2 id="a-avisos" style="margin:0;font-size:calc(17px * var(--letra))">Avisos de vencimientos</h2></div>
-          <form class="campo-linea" data-form="dias-aviso">
-            <label class="campo" style="width:160px"><span>Días de anticipación</span><input name="dias" type="number" min="0" max="60" value="${esc(a.dias_aviso || '3')}"></label>
-            <button type="submit" class="boton sec">Guardar</button></form>
-        </section>
-        <section class="tarjeta pila solo-pc" aria-labelledby="a-datos">
-          <div class="tarjeta-titulos"><h2 id="a-datos" style="margin:0;font-size:calc(17px * var(--letra))">Tus datos</h2><span class="texto-apagado">Todo queda guardado en esta computadora</span></div>
-          <span class="ruta">${esc(est.rutas.base)}</span>
-          <div class="acciones"><button type="button" class="boton sec" data-accion="abrir-carpeta" data-valor="datos">${svg('carpeta', 18)}Abrir carpeta de datos</button>
-            <button type="button" class="boton sec" data-accion="exportar-todo">${svg('descargar', 18)}Exportar todos los movimientos</button></div>
-          <span class="texto-apagado">Próximamente: leer los avisos de Prex y usar la app desde el teléfono.</span>
         </section>
       </div></div>`;
   }
@@ -3496,15 +3469,112 @@ ${selectorVista('data-vista-inv')}</div>
     } catch (e) { toast(e.message, true); }
   }
 
+
+  // ============================================================== BUSCADOR (2.7.4)
+  // Dónde está cada cosa: [título, página, selector del recuadro, palabras para encontrarlo]
+  const LUGARES = [
+    ['Resumen', 'resumen', null, 'inicio principal panel'],
+    ['Total de todo', 'resumen', '[data-recuadro="kpi-total"]', 'patrimonio plata total ahorro'],
+    ['Gastado', 'resumen', '[data-recuadro="kpi-gastado"]', 'gastos del mes gaste'],
+    ['Ingresos', 'resumen', '[data-recuadro="kpi-ingresos"]', 'sueldo cobre entradas'],
+    ['Neto del mes', 'resumen', '[data-recuadro="kpi-neto"]', 'sobro diferencia balance'],
+    ['Inversiones (número del Resumen)', 'resumen', '[data-recuadro="kpi-inversiones"]', 'invertido'],
+    ['Próximo vencimiento', 'resumen', '[data-recuadro="kpi-vencimiento"]', 'plazo fijo vence'],
+    ['Ingresos y gastos por mes', 'resumen', '[data-recuadro="grafica"]', 'grafica barras meses'],
+    ['En qué gastaste', 'resumen', '[data-recuadro="categorias"]', 'categorias gastos rubros'],
+    ['Próximos vencimientos', 'resumen', '[data-recuadro="vencimientos"]', 'tarjetas pagos plazos'],
+    ['Últimos movimientos', 'resumen', '[data-recuadro="ultimos"]', 'recientes compras'],
+    ['Mis inversiones (Resumen)', 'resumen', '[data-recuadro="inversiones"]', 'cartera'],
+    ['Movimientos', 'movimientos', null, 'gastos ingresos compras lista buscar exportar csv filtros'],
+    ['Inversiones', 'inversiones', null, 'cartera acciones plazos fijos bonos'],
+    ['Evolución de tus inversiones', 'inversiones', '[aria-labelledby="t-evo"]', 'grafica inflacion real nominal dolar'],
+    ['Tus inversiones', 'inversiones', '[aria-labelledby="t-tabla"]', 'tabla rendimiento agregar inversion'],
+    ['Dónde está tu dinero', 'inversiones', '[aria-labelledby="t-dist"]', 'distribucion porcentaje'],
+    ['Vencimientos y avisos de inversiones', 'inversiones', '[aria-labelledby="t-av"]', 'plazo fijo vence aviso'],
+    ['Cotizaciones', 'cotizaciones', null, 'dolar ui precio acciones cripto bitcoin'],
+    ['Vencimientos', 'vencimientos', null, 'calendario pagos tarjeta cierre'],
+    ['Medios de pago (tarjetas y cuentas)', 'medios', null, 'tarjeta credito debito cuentas bancos agregar tarjeta configurar tarjetas prex brou ultimos 4'],
+    ['Presupuesto', 'presupuesto', null, 'limite gastos categorias'],
+    ['Presupuesto mensual', 'presupuesto', '[aria-labelledby="t-total"]', 'limite total mes'],
+    ['Categorías de ingreso', 'presupuesto', '[aria-labelledby="t-ing"]', 'sueldo rubros'],
+    ['Ingresos fijos', 'presupuesto', '[aria-labelledby="t-fijos"]', 'sueldo cobro mensual penultimo dia habil'],
+    ['Ajustes', 'ajustes', null, 'configuracion opciones'],
+    ['Apariencia', 'ajustes', '[aria-labelledby="a-apar"]', 'tema oscuro claro colores letra fuente densidad bordes sombra personalizar resumen recuadros'],
+    ['Nube · PC y celular', 'ajustes', '[aria-labelledby="a-nube"]', 'cuenta sesion entrar contrasena clave sincronizar crear cuenta'],
+    ['WhatsApp', 'ajustes', '[aria-labelledby="a-wa"]', 'mensajes audio bot token buzon'],
+    ['Correo · mail del banco', 'ajustes', '[aria-labelledby="a-correo"]', 'mail brou gmail imap'],
+    ['Avisos de bancos y tarjetas', 'ajustes', '[aria-labelledby="a-avisos-banco"]', 'notificaciones prex brou itau santander oca android celular apps'],
+    ['Cotizaciones a mano', 'cotizaciones', '#cot-manual', 'dolar ui valor manual'],
+    ['Avisos de vencimientos (días antes)', 'vencimientos', '#venc-aviso', 'dias anticipacion recordatorio avisar'],
+    ['Respaldo automático', 'ajustes', '[aria-labelledby="a-resp"]', 'copia seguridad backup'],
+  ];
+  const sinTildes = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const NOMBRE_PAGINA = { resumen: 'Resumen', movimientos: 'Movimientos', inversiones: 'Inversiones', cotizaciones: 'Cotizaciones',
+    vencimientos: 'Vencimientos', medios: 'Medios de pago', presupuesto: 'Presupuesto', ajustes: 'Ajustes' };
+
+  function irA(pagina, selector) {
+    const destino = `#/${pagina}`;
+    const resaltar = (intentos) => {
+      const el = selector && document.querySelector(selector);
+      if (!el) { if (intentos > 0) setTimeout(() => resaltar(intentos - 1), 150); return; }
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('destacado'); void el.offsetWidth; el.classList.add('destacado');
+      setTimeout(() => el.classList.remove('destacado'), 2400);
+    };
+    if (location.hash !== destino) location.hash = destino;
+    setTimeout(() => resaltar(20), 120);
+  }
+
+  function abrirBuscador() {
+    const pintar = (q) => {
+      const n = sinTildes(q).trim();
+      const lista = !n ? LUGARES : LUGARES.map((l) => {
+        const titulo = sinTildes(l[0]);
+        const puntos = titulo.startsWith(n) ? 3 : titulo.includes(n) ? 2 : n.split(/\s+/).every((p) => sinTildes(`${l[0]} ${l[3]}`).includes(p)) ? 1 : 0;
+        return [l, puntos];
+      }).filter(([, p]) => p > 0).sort((a, b) => b[1] - a[1]).map(([l]) => l);
+      return lista.length ? lista.map((l, i) => `<button type="button" class="fila-app" data-lugar="${LUGARES.indexOf(l)}" ${i === 0 ? 'data-primero' : ''}>
+          <span>${esc(l[0])}</span><span class="texto-apagado">${esc(NOMBRE_PAGINA[l[1]])}</span></button>`).join('')
+        : '<p class="texto-apagado" style="margin:16px">No encontré nada con esa palabra.</p>';
+    };
+    abrirModal({
+      titulo: 'Buscar en la app', clase: 'chico',
+      cuerpo: `<label class="buscador" style="width:100%">${svg('buscar', 19)}<span class="oculto-visual">Buscar</span>
+          <input type="search" data-foco placeholder="Ej: tarjetas, contraseña, tema oscuro" autocomplete="off"></label>
+        <div class="lista-apps" role="listbox" aria-label="Resultados">${pintar('')}</div>`,
+      pie: '',
+      alAbrir: (form) => {
+        const caja = form.querySelector('.lista-apps');
+        const input = form.querySelector('input[type="search"]');
+        input.addEventListener('input', () => { caja.innerHTML = pintar(input.value); caja.scrollTop = 0; });
+        input.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') { ev.preventDefault(); const b = caja.querySelector('[data-lugar]'); if (b) b.click(); }
+        });
+        caja.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-lugar]');
+          if (!b) return;
+          const l = LUGARES[Number(b.dataset.lugar)];
+          cerrarModal(true);
+          irA(l[1], l[2]);
+        });
+      },
+    });
+  }
+  document.addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'k') { ev.preventDefault(); abrirBuscador(); }
+  });
+
   // ============================================================== ACCIONES
   const ACCIONES = {
+    'buscar-app': () => abrirBuscador(),
     'menu-mas': () => {
       const extra = ['cotizaciones', 'medios', 'presupuesto', 'ajustes'];
       const links = extra.map((r) => {
         const orig = document.querySelector(`.menu-item[data-ruta="${r}"]`);
         return orig ? `<a href="#/${r}" class="hoja-mas-item" data-cerrar-modal>${orig.innerHTML}</a>` : '';
       }).join('');
-      abrirModal({ titulo: 'Más', clase: 'chico hoja-mas', cuerpo: `<nav class="hoja-mas-lista">${links}</nav>`, pie: '' });
+      abrirModal({ titulo: 'Más', clase: 'chico hoja-mas', cuerpo: `<button type="button" class="buscar-app">${svg('buscar', 18)}<span>Buscar en la app…</span></button><nav class="hoja-mas-lista">${links}</nav>`, pie: '',
+        alAbrir: (form) => { form.querySelector('.buscar-app').addEventListener('click', () => abrirBuscador()); } });
     },
     recargar: () => refrescar(),
     'nuevo-mov': () => abrirMovimiento(null, 'gasto'),
