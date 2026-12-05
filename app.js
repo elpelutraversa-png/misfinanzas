@@ -215,7 +215,7 @@
       'c-inversiones': ['Mis inversiones', 'Tus inversiones activas con lo que valen hoy. La barra y el número gris (por ejemplo 34%) dicen qué parte del total de tus inversiones es cada una; el número en verde o rojo es cuánto rindió desde que la cargaste.'],
       'mov-tira': ['Totales de la lista', `Cuántos movimientos hay ${per}, cuánto suman los gastos y los ingresos, el balance (ingresos menos gastos) y cuántos llegaron del mail del banco y esperan que los revises. Si usás filtros o la búsqueda, los totales son de lo que queda a la vista.`],
       'mov-lista': ['Movimientos', `Todos tus movimientos ${per}, agrupados por día${vm ? '' : ' y por mes'}, con el balance de cada día al lado de la fecha. Tocá uno para ver el detalle a la derecha.`],
-      'avisos-android': ['Avisos de Prex y BROU', 'La app lee las notificaciones de Prex y del BROU y anota sola cada compra, pago o transferencia, aunque la app esté cerrada. Lo que no entiende queda Por revisar. Las promociones y los códigos se ignoran. Si el mismo movimiento llega también por el mail del banco, no se duplica. Si Android dice "ajuste restringido", entrá a la info de la app, tocá los tres puntos de arriba y "Permitir ajustes restringidos", y después volvé a dar el permiso.'],
+      'avisos-android': ['Avisos de bancos y tarjetas', 'La app lee solo las notificaciones de las apps marcadas (bancos, tarjetas y Google Wallet) y anota sola cada compra, pago o transferencia, aunque la app esté cerrada. Tocá una app para dejar de leerla. Si la misma compra la avisan Google Wallet y el banco, se anota una sola vez. Lo que no entiende queda Por revisar. Las promociones y los códigos se ignoran. Si el mismo movimiento llega también por el mail del banco, no se duplica. Si Android dice "ajuste restringido", entrá a la info de la app, tocá los tres puntos de arriba y "Permitir ajustes restringidos", y después volvé a dar el permiso.'],
       'mov-detalle': ['Detalle del movimiento', 'Todo sobre el movimiento elegido: cómo llegó (a mano, del mail del banco o como ingreso fijo), su categoría, medio de pago y fecha. Desde acá lo podés corregir, confirmar o borrar.'],
       'inv-total': ['Valor total', 'Lo que valen hoy todas tus inversiones activas juntas, con la última cotización de cada una.'],
       'inv-ganancia': ['Ganancia total', 'Cuánto ganaste o perdiste desde que hiciste cada inversión hasta hoy, en dinero y en porcentaje sobre lo que pusiste. Al lado, cuánto le ganás (o te gana) la inflación: se compara lo que valen hoy con lo que pusiste en pesos actualizado por la Unidad Indexada del BCU.'],
@@ -422,7 +422,7 @@
       chipAv.className = `chip chico ${estado[0]}`;
       chipAv.textContent = estado[1];
       chipAv.parentElement.title = dias === null
-        ? 'Se activa en la app de Android: Ajustes → Avisos de Prex y BROU'
+        ? 'Se activa en la app de Android: Ajustes → Avisos de bancos y tarjetas'
         : `Último movimiento por aviso: ${fechaCorta(String(E.base.avisos.ultimo).slice(0, 10))}`;
     }
   }
@@ -1055,7 +1055,7 @@
   }
   function repintarEdicion() { E.reusarResumen = true; return render(); }
 
-  // App de Android: pedir el permiso para leer las notificaciones de Prex y del BROU
+  // App de Android: pedir el permiso para leer las notificaciones de bancos y tarjetas
   function estadoAndroid() {
     const A = window.MFAndroid;
     if (!A || !A.estadoAvisos) return null;
@@ -1067,10 +1067,14 @@
     try { cerrado = localStorage.getItem('mf-aviso-android') === '1'; } catch (x) { /* nada */ }
     if (!e || e.permiso || cerrado) return '';
     return `<div class="aviso" role="status">${svg('campana', 22)}<div class="aviso-cuerpo"><div class="aviso-linea">
-        <span><strong>Prex y BROU:</strong> dale permiso a la app para que anote sola sus movimientos.</span>
+        <span><strong>Avisos del banco:</strong> dale permiso a la app para que anote sola tus compras.</span>
         <button type="button" class="enlace" data-accion="avisos-permiso">Dar permiso</button></div></div>
       <button type="button" class="boton-icono" data-accion="cerrar-aviso-android" aria-label="Ocultar aviso">${svg('x', 18, 2)}</button></div>`;
   }
+  // Apps de las que se leen avisos (mismas claves que LectorAvisos.java y avisos.py)
+  const APPS_AVISOS = [['prex', 'Prex'], ['brou', 'BROU'], ['itau', 'Itaú'], ['santander', 'Santander'], ['bbva', 'BBVA'],
+    ['scotiabank', 'Scotiabank'], ['hsbc', 'HSBC'], ['oca', 'OCA'], ['mercadopago', 'Mercado Pago'], ['midinero', 'Midinero'],
+    ['wallet', 'Google Wallet']];
   function seccionAvisosAndroid() {
     const e = estadoAndroid();
     if (!e) return '';
@@ -1079,9 +1083,13 @@
     const linea = e.ultimo_detectado
       ? `Último aviso: ${esc(e.ultimo_app || '')} · ${esc(hace(e.ultimo_detectado / 1000))}${e.pendientes ? ` · ${e.pendientes} por enviar` : ''}`
       : 'Todavía no llegó ningún aviso.';
-    return `<section class="tarjeta pila con-ayuda" aria-labelledby="a-avisos" style="grid-column:1/-1">
-      <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-avisos">Avisos de Prex y BROU</h2></div>${chip}</div>
-      ${e.permiso ? `<span>${linea}</span>` : `<div class="acciones" style="justify-content:flex-start;flex-wrap:wrap">
+    const apps = e.apps && window.MFAndroid && window.MFAndroid.ponerAppAvisos
+      ? `<div class="chips-cat" role="group" aria-label="Apps de las que se leen avisos">${APPS_AVISOS.map(([k, n]) =>
+        `<button type="button" data-accion="avisos-app" data-app="${k}" aria-pressed="${e.apps[k] !== false}">${esc(n)}</button>`).join('')}</div>`
+      : '';
+    return `<section class="tarjeta pila con-ayuda" aria-labelledby="a-avisos-banco" style="grid-column:1/-1">
+      <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-avisos-banco">Avisos de bancos y tarjetas</h2></div>${chip}</div>
+      ${e.permiso ? `<span>${linea}</span>${apps}` : `<div class="acciones" style="justify-content:flex-start;flex-wrap:wrap">
         <button type="button" class="boton" data-accion="avisos-permiso">${svg('campana', 18)}Dar permiso</button>
         <button type="button" class="boton texto" data-accion="avisos-restringido">Dice "ajuste restringido"</button></div>`}
       ${ayuda('avisos-android')}
@@ -2384,7 +2392,7 @@ ${selectorVista('data-vista-inv')}</div>
           <button type="button" class="boton" data-accion="nube-sincronizar">${svg('refrescar', 18)}Sincronizar ahora</button>
           <button type="button" class="boton sec" data-accion="nube-clave">Cambiar contraseña</button>
           <button type="button" class="boton texto peligro" data-accion="nube-salir-web">Cerrar sesión en este celular</button></div>
-        <span class="texto-apagado">El mail del banco y los audios de WhatsApp se procesan en la PC: si está apagada, esperan hasta que la prendas.</span>
+        <span class="texto-apagado">El mail del BROU lo lee la PC: si está apagada, espera hasta que la prendas. Los avisos del banco y WhatsApp se cargan sin la PC.</span>
       </section>`;
     }
     if (!n.conectado) {
@@ -3633,6 +3641,12 @@ ${selectorVista('data-vista-inv')}</div>
     'cerrar-aviso': () => { E.avisoCerrado = true; render(); },
     'cerrar-aviso-android': () => { try { localStorage.setItem('mf-aviso-android', '1'); } catch (e) { /* nada */ } render(); },
     'avisos-permiso': () => { if (window.MFAndroid) window.MFAndroid.pedirPermisoAvisos(); },
+    'avisos-app': (el) => {
+      if (!window.MFAndroid || !window.MFAndroid.ponerAppAvisos) return;
+      const activa = el.getAttribute('aria-pressed') !== 'true';
+      window.MFAndroid.ponerAppAvisos(el.dataset.app, activa);
+      el.setAttribute('aria-pressed', String(activa));
+    },
     'avisos-restringido': () => { if (window.MFAndroid) window.MFAndroid.abrirInfoApp(); },
     'ver-mov': (el) => {
       E.movSel = Number(el.dataset.id);
