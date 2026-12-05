@@ -56,8 +56,10 @@
     return l;
   }
 
-  // Sube cada recuadro hasta tocar al de arriba (no salta por encima de otros): no quedan huecos arriba.
-  function compactar(l) {
+  // Antes subía cada recuadro hasta tocar al de arriba. Desde la 2.9.1 los recuadros quedan donde
+  // los suelta la persona (se pueden dejar espacios); solo se corren los que quedarían pisados.
+  function compactar(l) { return l; }
+  function compactarViejo(l) {
     const ubicados = [];
     for (const c of l.slice().sort(porPosicion)) {
       if (ubicados.some((u) => choca(u, c))) {
@@ -186,7 +188,7 @@
     const d0 = orig.find((c) => c.id === id);
     if (!d0) return copia(orig);
     const dentro = (c) => px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h;
-    if (dentro(d0)) return copia(orig);
+    if (Math.round(x) === d0.x && Math.round(y) === d0.y) return copia(orig);
     const l = copia(orig);
     const d = l.find((c) => c.id === id);
     const bajo = orig.find((c) => c.id !== id && dentro(c));
@@ -226,7 +228,8 @@
       resolver(l, d0.y < bajo.y ? [n.id, id] : [id, n.id]);
       return compactar(l);
     }
-    const otros = cerrarHueco(copia(orig.filter((c) => c.id !== id)), d0);
+    // lugar libre: queda donde se soltó; los que pisa se corren para abajo, el resto no se mueve
+    const otros = copia(orig.filter((c) => c.id !== id));
     d.x = entre(Math.round(x), 0, COLS - d.w);
     d.y = Math.max(0, Math.round(y));
     otros.push(d);
@@ -244,12 +247,25 @@
     const d = l.find((c) => c.id === id);
     const m = limites(lim, id);
     const derecha0 = d0.x + d0.w;
+    const abajoFijo = d0.y + d0.h;
+    const desdeArriba = rect.y !== undefined && Math.round(rect.y) !== d0.y;
     const desdeIzquierda = rect.x !== undefined && Math.round(rect.x) !== d0.x;
     // desde la izquierda el borde derecho queda fijo; si no, el izquierdo
     const w = Math.max(m.minW, Math.min(Math.round(rect.w), desdeIzquierda ? derecha0 : COLS - d0.x));
-    const h = entre(Math.round(rect.h), m.minH, m.maxH);
+    const h = entre(Math.round(rect.h), m.minH, desdeArriba ? Math.min(m.maxH, abajoFijo) : m.maxH);
     const x = entre(desdeIzquierda ? derecha0 - w : d0.x, 0, COLS - Math.min(w, COLS));
-    Object.assign(d, { x, w: Math.min(w, COLS), h, y: d0.y });
+    Object.assign(d, { x, w: Math.min(w, COLS), h, y: desdeArriba ? Math.max(0, abajoFijo - h) : d0.y });
+    if (desdeArriba && d.y < d0.y) {
+      // hacia arriba: el de arriba se achica si puede; si no, el recuadro llega hasta él
+      const achicados = [];
+      for (const n of l) {
+        if (n === d || !choca(n, d) || n.y >= d0.y) continue;
+        const mn = limites(lim, n.id);
+        if (d.y - n.y < mn.minH) { d.y = Math.min(d0.y, n.y + mn.minH); d.h = abajoFijo - d.y; }
+        achicados.push(n);
+      }
+      for (const n of achicados) if (n.y < d.y && n.y + n.h > d.y) n.h = d.y - n.y;
+    }
     const abajo0 = d0.y + d0.h;
     for (const n of l) {
       if (n === d || !choca(n, d)) continue;
@@ -410,7 +426,7 @@
   }
 
   // ------------------------------------------------------------ en la pantalla
-  const BORDES = ['e', 'w', 's', 'se', 'sw'];
+  const BORDES = ['n', 'e', 'w', 's', 'ne', 'nw', 'se', 'sw'];
   const DIRECCIONES = { ArrowRight: 'der', ArrowLeft: 'izq', ArrowDown: 'abajo', ArrowUp: 'arriba' };
 
   class Tablero {
@@ -635,17 +651,24 @@
           izq = entre(px, 0, derecha - minW);
           ancho = derecha - izq;
         }
+        let arriba = r0.y;
         if (b.includes('s')) alto = entre(py - r0.y, minHpx, maxHpx);
+        if (b.includes('n')) {
+          const abajo = r0.y + r0.h;
+          arriba = entre(py, Math.max(0, abajo - maxHpx), abajo - minHpx);
+          alto = abajo - arriba;
+        }
         g.el.style.width = `${ancho}px`;
         g.el.style.height = `${alto}px`;
-        g.el.style.transform = `translate(${izq}px, ${r0.y}px)`;
+        g.el.style.transform = `translate(${izq}px, ${arriba}px)`;
         const w = Math.round((ancho + G) / C);
         const h = Math.round((alto + G) / R);
         const x = b.includes('w') ? g.c0.x + g.c0.w - w : g.c0.x;
-        const firma = `${x},${w},${h}`;
+        const y = b.includes('n') ? g.c0.y + g.c0.h - h : g.c0.y;
+        const firma = `${x},${y},${w},${h}`;
         if (firma === g.firma) return;
         g.firma = firma;
-        nuevo = estirar(g.orig, g.id, { x, w, h }, this.lim, C, R);
+        nuevo = estirar(g.orig, g.id, { x, y, w, h }, this.lim, C, R);
       }
       g.resultado = nuevo;
       this.pintar(nuevo, { salvo: g.el });

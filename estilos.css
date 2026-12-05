@@ -757,7 +757,7 @@ html:has(.p-resumen.editando) { scrollbar-gutter: stable; }
   transition: transform 0.14s ease, width 0.14s ease, height 0.14s ease; }
 .recuadro-medida { position: absolute; left: 0; top: 0; z-index: 30; translate: calc(-100% - 12px) calc(-100% - 12px); padding: 5px 11px; border-radius: 999px;
   background: var(--tinta); color: var(--tarjeta); font-size: calc(13px * var(--letra)); font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: var(--sombra-control); }
-.editor-rec { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 4px;
+.editor-rec { position: absolute; top: 16px; right: 20px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 4px;
   background: var(--tarjeta); border: 1px solid var(--borde-control); border-radius: calc(10px * var(--redondeo)); box-shadow: var(--sombra-control); }
 .editor-rec .agarre { display: inline-flex; color: var(--apagado); padding: 0 2px; cursor: grab; }
 .editor-rec .boton-icono { width: 32px; height: 32px; border-radius: calc(8px * var(--redondeo)); }
@@ -767,10 +767,13 @@ html:has(.p-resumen.editando) { scrollbar-gutter: stable; }
 .tirador.t-w { top: 20px; bottom: 20px; left: -8px; width: 16px; cursor: ew-resize; }
 .tirador.t-s { left: 20px; right: 20px; bottom: -8px; height: 16px; cursor: ns-resize; }
 .tirador.t-se { right: -8px; bottom: -8px; width: 26px; height: 26px; cursor: nwse-resize; }
+.tirador.t-n { left: 20px; right: 20px; top: -8px; height: 16px; cursor: ns-resize; }
+.tirador.t-ne { right: -8px; top: -8px; width: 26px; height: 26px; cursor: nesw-resize; }
+.tirador.t-nw { left: -8px; top: -8px; width: 26px; height: 26px; cursor: nwse-resize; }
 .tirador.t-sw { left: -8px; bottom: -8px; width: 26px; height: 26px; cursor: nesw-resize; }
 .tirador::after { content: ''; position: absolute; border-radius: 3px; background: var(--acento); opacity: 0; transition: opacity 0.12s; }
 .tirador.t-e::after, .tirador.t-w::after { top: 50%; left: 6px; width: 4px; height: 40px; margin-top: -20px; }
-.tirador.t-s::after { left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; }
+.tirador.t-s::after, .tirador.t-n::after { left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; }
 .editando .lienzo > .recuadro:hover > .tirador::after, .tirador:hover::after, .recuadro.estirando > .tirador::after { opacity: 1; }
 .tirador.t-se::after, .tirador.t-sw::after { top: auto; bottom: 8px; width: 12px; height: 12px; background: none; opacity: 1; border-bottom: 3px solid var(--acento); }
 .tirador.t-se::after { right: 8px; border-right: 3px solid var(--acento); border-radius: 0 0 5px 0; }
@@ -1364,9 +1367,20 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
   background-size: calc(var(--col) * 5) calc(var(--fila) * 5);
   background-position: calc(var(--col) * -2.5 - var(--hueco) / 2) calc(var(--fila) * -2.5 - var(--hueco) / 2); }
 .pest-personal.editando .encabezado > .acciones { display: none; }
-.barra-edicion-pest { display: flex; flex-wrap: wrap; align-items: center; gap: calc(12px * var(--dens)); }
-.barra-edicion-pest .edicion-ayuda { flex: 1 1 320px; }
+.barra-edicion-pest { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: calc(12px * var(--dens)); flex: 1 1 600px; }
+.barra-edicion-pest .edicion-ayuda { flex: 0 1 460px; }
 .barra-edicion-pest .ocultos-barra { flex: 1 1 100%; order: 3; }
 .barra-edicion-pest > .acciones { display: flex; gap: 10px; flex-wrap: wrap; }
 .pila-pest { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .pila-pest > * { flex: 0 0 auto; }
+
+/* 2.9.1: esquinas de arriba y recuadros que no se desplazan de costado */
+.tirador.t-ne::after, .tirador.t-nw::after { top: 8px; width: 12px; height: 12px; background: none; opacity: 1; border-top: 3px solid var(--acento); }
+.tirador.t-ne::after { right: 8px; border-right: 3px solid var(--acento); border-radius: 0 5px 0 0; }
+.tirador.t-nw::after { left: 8px; border-left: 3px solid var(--acento); border-radius: 5px 0 0 0; }
+.pest-personal .lienzo > .recuadro { overflow-x: hidden; overflow-y: auto; }
+.pest-personal .lienzo > .tira { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); overflow: hidden; }
+/* que la tira (o cualquier recuadro con estilos para sus hijos) no le cambie la forma a los controles de edición */
+.lienzo > .recuadro > .tirador { position: absolute !important; margin: 0 !important; padding: 0 !important; background: transparent !important; border: 0 !important; display: block !important; grid-column-end: auto !important; }
+.lienzo > .recuadro > .editor-rec { position: absolute !important; margin: 0 !important; padding: 4px !important; display: flex !important; flex-direction: row !important;
+  background: var(--tarjeta) !important; border: 1px solid var(--borde-control) !important; grid-column-end: auto !important; }

@@ -1064,6 +1064,14 @@
       caja.classList.toggle('repartir', sobra > 0 && sobra / (filas.length + 1) <= altoFila * 1.5);
     }
   }
+  // Nada se desplaza de costado solo (un recuadro enfocado o arrastrado no corre la pantalla).
+  document.addEventListener('scroll', (ev) => {
+    const t = ev.target === document ? document.scrollingElement : ev.target;
+    if (!t || (!t.scrollLeft && !t.scrollTop)) return;
+    const cs = getComputedStyle(t);
+    if (t.scrollLeft && (t === document.scrollingElement || cs.overflowX === 'hidden' || cs.overflowX === 'clip')) t.scrollLeft = 0;
+    if (t.scrollTop && t !== document.scrollingElement && t.closest && t.closest('.lienzo') && (cs.overflowY === 'hidden' || cs.overflowY === 'clip')) t.scrollTop = 0;
+  }, true);
   function repintarEdicion() { E.reusarResumen = true; return render(); }
 
   // ============================================ PERSONALIZAR LAS DEMÁS PESTAÑAS (2.9)
@@ -1105,7 +1113,7 @@
   function minimoPest(id) {
     const el = document.querySelector(`#lienzo-pest [data-recuadro="${CSS.escape(id)}"]`);
     if (el && (el.matches('.kpi') || el.closest('.kpis'))) return { w: 200, h: 150 };
-    if (el && el.matches('.tira')) return { w: 400, h: 110 };
+    if (el && el.matches('.tira')) return { w: 400, h: 130 };
     return { w: 260, h: 170 };
   }
   // La disposición de entrada: donde están ahora en la pantalla, pasado a la cuadrícula.
@@ -1196,7 +1204,7 @@
         <div class="acciones"><button type="button" class="boton texto" data-accion="pest-restablecer">Volver al original</button>
         <button type="button" class="boton sec" data-accion="pest-cancelar">Cancelar</button>
         <button type="button" class="boton" data-accion="pest-listo">${svg('check', 18, 2.2)}Listo</button></div>`;
-      principal.insertBefore(barra, fijos[0] || null);
+      header.appendChild(barra);
       principal.classList.add('editando');
     }
     recuadros.forEach((el) => { if (el.parentNode === principal) el.remove(); });
