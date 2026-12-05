@@ -1353,3 +1353,20 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
 
 /* 2.8.6: lo gastado en rojo */
 .kpi-valor.gastado { color: var(--baja); }
+
+/* 2.9.0: personalizar las demás pestañas */
+.principal.pest-personal { display: flex; flex-direction: column; }
+.pest-personal > .encabezado, .pest-personal > :not(.rejilla-resumen):not(.pila-pest) { flex: 0 0 auto; }
+.pest-personal > .rejilla-resumen { flex: 1 1 0; min-height: 0; }
+.pest-personal .lienzo > .recuadro { overflow: auto; }
+.pest-personal.editando .lienzo > .recuadro { overflow: clip; overflow-clip-margin: 12px; }
+.pest-personal.editando .lienzo { background-image: radial-gradient(circle, color-mix(in srgb, var(--acento) 34%, transparent) 1.2px, transparent 1.8px);
+  background-size: calc(var(--col) * 5) calc(var(--fila) * 5);
+  background-position: calc(var(--col) * -2.5 - var(--hueco) / 2) calc(var(--fila) * -2.5 - var(--hueco) / 2); }
+.pest-personal.editando .encabezado > .acciones { display: none; }
+.barra-edicion-pest { display: flex; flex-wrap: wrap; align-items: center; gap: calc(12px * var(--dens)); }
+.barra-edicion-pest .edicion-ayuda { flex: 1 1 320px; }
+.barra-edicion-pest .ocultos-barra { flex: 1 1 100%; order: 3; }
+.barra-edicion-pest > .acciones { display: flex; gap: 10px; flex-wrap: wrap; }
+.pila-pest { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.pila-pest > * { flex: 0 0 auto; }

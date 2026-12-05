@@ -468,9 +468,12 @@
     if (mas) mas.classList.toggle('activo', ['cotizaciones', 'medios', 'presupuesto', 'ajustes'].includes(ruta));
     const id = ++renderId;
     if (E.tablero && ruta !== 'resumen') { E.tablero.destruir(); E.tablero = null; }
+    if (E.tableroPest) { E.tableroPest.destruir(); E.tableroPest = null; }
+    if (E.editandoPest && E.editandoPest.ruta !== ruta) E.editandoPest = null;
     try {
       if (!E.base) await cargarBase();
       await PAGINAS[ruta](id);
+      if (id === renderId) aplicarPersonalPest(ruta);
     } catch (error) {
       if (id !== renderId) return;
       principal.className = 'principal p-simple';
@@ -1062,6 +1065,204 @@
     }
   }
   function repintarEdicion() { E.reusarResumen = true; return render(); }
+
+  // ============================================ PERSONALIZAR LAS DEMÁS PESTAÑAS (2.9)
+  // Cada pestaña se dibuja como siempre; si la persona la personalizó (o la está personalizando),
+  // sus recuadros pasan a la misma cuadrícula del Resumen: se mueven, se estiran y se ocultan.
+  // En el celular van uno abajo del otro: solo se elige el orden y cuáles se ven.
+  const NOMBRES_PEST = { movimientos: 'Movimientos', inversiones: 'Inversiones', vencimientos: 'Vencimientos', medios: 'Medios de pago',
+    cotizaciones: 'Cotizaciones', presupuesto: 'Presupuesto', ajustes: 'Ajustes' };
+  const SEL_RECUADRO = 'section.tarjeta, nav.tarjeta, aside.tarjeta, article.tarjeta, section.kpi, .tira';
+  function idRecuadroPest(el, i) {
+    if (el.dataset.recuadro) return el.dataset.recuadro;
+    const base = el.id || el.getAttribute('aria-labelledby') || el.getAttribute('aria-label') || `r${i}`;
+    return String(base).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0, 40);
+  }
+  function nombreRecuadroPest(el) {
+    const ref = el.getAttribute('aria-labelledby');
+    const t = (ref && document.getElementById(ref)) || el.querySelector('h2, h3, .kpi-etiqueta');
+    const texto = (t && t.textContent) || el.getAttribute('aria-label') || 'Recuadro';
+    return texto.replace(/\s+/g, ' ').trim().slice(0, 50);
+  }
+  // Los recuadros de la pantalla (sin los que están adentro de otro) y lo que queda fijo arriba.
+  function recuadrosPest() {
+    const todos = [...principal.querySelectorAll(SEL_RECUADRO)].filter((el) => !el.closest('.encabezado, .modal'));
+    const sueltos = todos.filter((el) => !todos.some((o) => o !== el && o.contains(el)));
+    const usados = new Set();
+    sueltos.forEach((el, i) => {
+      let id = idRecuadroPest(el, i);
+      while (usados.has(id)) id += '-b';
+      usados.add(id);
+      el.dataset.recuadro = id;
+    });
+    return sueltos;
+  }
+  function configPest(ruta, celular) {
+    const cfg = configActiva();
+    const todo = celular ? cfg.pestCelular : cfg.pestanias;
+    return todo && todo[ruta] ? todo[ruta] : null;
+  }
+  function minimoPest(id) {
+    const el = document.querySelector(`#lienzo-pest [data-recuadro="${CSS.escape(id)}"]`);
+    if (el && (el.matches('.kpi') || el.closest('.kpis'))) return { w: 200, h: 150 };
+    if (el && el.matches('.tira')) return { w: 400, h: 110 };
+    return { w: 260, h: 170 };
+  }
+  // La disposición de entrada: donde están ahora en la pantalla, pasado a la cuadrícula.
+  function disposicionActual(recuadros, zona) {
+    const z = zona.getBoundingClientRect();
+    const W = z.width || 1;
+    const H = Math.max(320, window.innerHeight - z.top - 24);
+    const G = 22;
+    const C = (W + G) / 60;
+    const R = (H + G) / 60;
+    return recuadros.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { id: el.dataset.recuadro, x: Math.round((r.left - z.left) / C), y: Math.max(0, Math.round((r.top - z.top) / R)),
+        w: Math.max(1, Math.round((r.width + G) / C)), h: Math.max(1, Math.round((r.height + G) / R)) };
+    });
+  }
+  function aplicarPersonalPest(ruta) {
+    if (ruta === 'resumen' || !NOMBRES_PEST[ruta]) return;
+    const header = principal.querySelector(':scope > .encabezado');
+    if (!header) return;
+    // botón Personalizar en el encabezado
+    let acciones = header.querySelector(':scope > .acciones');
+    if (!acciones) { acciones = document.createElement('div'); acciones.className = 'acciones'; header.appendChild(acciones); }
+    if (!acciones.querySelector('[data-accion="pest-personalizar"]')) {
+      acciones.insertAdjacentHTML('afterbegin', `<button type="button" class="boton sec" data-accion="pest-personalizar" aria-label="Personalizar ${esc(NOMBRES_PEST[ruta])}" title="Personalizar esta pestaña">${svg('ajustar', 19)}<span class="texto-ancho">Personalizar</span></button>`);
+    }
+    const celular = esCelular();
+    const editando = !celular && E.editandoPest && E.editandoPest.ruta === ruta;
+    const guardado = configPest(ruta, celular);
+    if (!editando && !guardado) return;
+    const recuadros = recuadrosPest();
+    if (!recuadros.length) return;
+    // lo que no es recuadro (filtros, avisos) queda arriba, en su orden
+    const zona = document.createElement('div');
+    const hijos = [...principal.children].filter((h) => h !== header);
+    const fijos = hijos.filter((h) => !recuadros.some((r) => h === r || h.contains(r)));
+    const antes = editando && !E.editandoPest.cuadros ? disposicionActual(recuadros, hijos.find((h) => !fijos.includes(h)) || principal) : null;
+    if (celular) {
+      const orden = guardado.map((c) => c.id);
+      const pila = document.createElement('div');
+      pila.className = 'pila-pest desplazable';
+      const lista = recuadros.slice().sort((a, b) => {
+        const ia = orden.indexOf(a.dataset.recuadro); const ib = orden.indexOf(b.dataset.recuadro);
+        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+      });
+      lista.forEach((el) => {
+        const c = guardado.find((x) => x.id === el.dataset.recuadro);
+        if (!c || c.visible) pila.appendChild(el);
+      });
+      hijos.forEach((h) => { if (!fijos.includes(h) && !recuadros.includes(h) && h.isConnected && h.parentNode === principal) h.remove(); });
+      recuadros.forEach((el) => { if (el.parentNode === principal) el.remove(); });
+      principal.appendChild(pila);
+      principal.classList.add('pest-personal');
+      return;
+    }
+    if (editando && !E.editandoPest.cuadros) E.editandoPest.cuadros = antes.map((c) => ({ ...c, visible: true }));
+    const cuadros = editando ? E.editandoPest.cuadros : guardado.cuadros || [];
+    const visibles = recuadros.filter((el) => {
+      const c = cuadros.find((x) => x.id === el.dataset.recuadro);
+      return !c || c.visible;
+    });
+    zona.className = 'rejilla-resumen';
+    zona.id = 'rejilla-pest';
+    const lienzo = document.createElement('div');
+    lienzo.className = 'lienzo';
+    lienzo.id = 'lienzo-pest';
+    visibles.forEach((el) => {
+      el.classList.add('recuadro');
+      if (editando) {
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('aria-roledescription', 'recuadro movible');
+        el.insertAdjacentHTML('beforeend', `<div class="editor-rec"><span class="agarre" title="Arrastrá para mover" aria-hidden="true">${svg('agarre', 18, 2.6)}</span>
+          <button type="button" class="boton-icono" data-accion="pest-ocultar" data-id="${esc(el.dataset.recuadro)}" aria-label="Ocultar ${esc(nombreRecuadroPest(el))}" title="Ocultar">${svg('ojo-no', 17)}</button></div>${MFRejilla.BORDES.map((b) => `<div class="tirador t-${b}" data-tirador="${b}" aria-hidden="true"></div>`).join('')}`);
+      }
+      lienzo.appendChild(el);
+    });
+    zona.appendChild(lienzo);
+    const nombres = {};
+    recuadros.forEach((el) => { nombres[el.dataset.recuadro] = nombreRecuadroPest(el); });
+    E.nombresPest = nombres;
+    hijos.forEach((h) => { if (!fijos.includes(h) && !recuadros.includes(h) && h.isConnected && h.parentNode === principal) h.remove(); });
+    if (editando) {
+      const ocultos = cuadros.filter((c) => !c.visible && nombres[c.id]);
+      const barra = document.createElement('div');
+      barra.className = 'barra-edicion-pest';
+      barra.innerHTML = `<span class="texto-sec edicion-ayuda">Arrastrá un recuadro para moverlo. Estirá un borde o una esquina para cambiarle el tamaño.</span>
+        ${ocultos.length ? `<div class="ocultos-barra" role="group" aria-label="Recuadros ocultos"><span class="texto-sec">Ocultos:</span>${ocultos.map((c) => `<button type="button" class="boton chico sec" data-accion="pest-mostrar" data-id="${esc(c.id)}">${svg('ojo', 17)}${esc(nombres[c.id])}</button>`).join('')}</div>` : ''}
+        <div class="acciones"><button type="button" class="boton texto" data-accion="pest-restablecer">Volver al original</button>
+        <button type="button" class="boton sec" data-accion="pest-cancelar">Cancelar</button>
+        <button type="button" class="boton" data-accion="pest-listo">${svg('check', 18, 2.2)}Listo</button></div>`;
+      principal.insertBefore(barra, fijos[0] || null);
+      principal.classList.add('editando');
+    }
+    recuadros.forEach((el) => { if (el.parentNode === principal) el.remove(); });
+    principal.appendChild(zona);
+    principal.classList.add('pest-personal');
+    if (E.tableroPest) E.tableroPest.destruir();
+    E.tableroPest = new MFRejilla.Tablero(zona, lienzo, {
+      editable: editando,
+      disposicion: () => cuadros.filter((c) => c.visible && nombres[c.id]).map(({ id, x, y, w, h }) => ({ id, x, y, w, h }))
+        .concat(visibles.filter((el) => !cuadros.some((c) => c.id === el.dataset.recuadro)).map((el, i) => ({ id: el.dataset.recuadro, x: 0, y: 1000 + i * 20, w: 30, h: 20 }))),
+      minimos: minimoPest,
+      alCambiar: (layout) => {
+        if (!E.editandoPest) return;
+        const ocultos = E.editandoPest.cuadros.filter((c) => !c.visible && !layout.some((x) => x.id === c.id));
+        E.editandoPest.cuadros = layout.map(({ id, x, y, w, h }) => ({ id, x, y, w, h, visible: true })).concat(ocultos);
+      },
+      nombre: (id) => nombres[id] || id,
+      anunciar: () => {},
+    });
+    E.tableroPest.poner();
+  }
+  function abrirPersonalizarPestCelular(ruta) {
+    const recuadros = recuadrosPest();
+    const guardado = configPest(ruta, true);
+    const nombres = {};
+    recuadros.forEach((el) => { nombres[el.dataset.recuadro] = nombreRecuadroPest(el); });
+    const original = recuadros.map((el) => ({ id: el.dataset.recuadro, visible: true }));
+    const actual = guardado ? guardado.filter((c) => nombres[c.id]).concat(original.filter((c) => !guardado.some((g) => g.id === c.id))) : original;
+    const fila = (c) => `<li class="pc-fila" data-id="${esc(c.id)}">
+        <label class="pc-ver"><input type="checkbox" ${c.visible ? 'checked' : ''} aria-label="Mostrar ${esc(nombres[c.id])}"><span>${esc(nombres[c.id])}</span></label>
+        <button type="button" class="boton-icono" data-mover="-1" aria-label="Subir">${svg('flecha-arriba', 18)}</button>
+        <button type="button" class="boton-icono" data-mover="1" aria-label="Bajar">${svg('flecha-abajo', 18)}</button></li>`;
+    abrirModal({
+      titulo: `Personalizar ${NOMBRES_PEST[ruta]}`, clase: 'chico hoja-personalizar',
+      cuerpo: `<ul class="pc-lista">${actual.map(fila).join('')}</ul>`,
+      pie: `<button type="button" class="boton texto" data-pc-original>Volver al original</button><span class="espacio"></span>
+        <button type="submit" class="boton">${svg('check', 18, 2.2)}Listo</button>`,
+      alAbrir: (form) => {
+        const ul = form.querySelector('.pc-lista');
+        form.addEventListener('click', (ev) => {
+          const mover = ev.target.closest('[data-mover]');
+          if (mover) {
+            const li = mover.closest('.pc-fila');
+            if (mover.dataset.mover === '-1' && li.previousElementSibling) li.parentNode.insertBefore(li, li.previousElementSibling);
+            else if (mover.dataset.mover === '1' && li.nextElementSibling) li.parentNode.insertBefore(li.nextElementSibling, li);
+            mover.focus();
+            return;
+          }
+          if (ev.target.closest('[data-pc-original]')) ul.innerHTML = original.map(fila).join('');
+        });
+      },
+      alGuardar: async (form) => {
+        const cuadros = [...form.querySelectorAll('.pc-fila')].map((li) => ({ id: li.dataset.id, visible: li.querySelector('input').checked }));
+        const perfil = perfilActivo();
+        if (perfil) {
+          perfil.config.pestCelular = { ...(perfil.config.pestCelular || {}) };
+          if (cuadros.every((c, i) => c.visible && original[i] && original[i].id === c.id)) delete perfil.config.pestCelular[ruta];
+          else perfil.config.pestCelular[ruta] = cuadros;
+        }
+        cerrarModal(true);
+        await render();
+        await guardarApariencia(true);
+        toast('Listo: la pestaña quedó como la armaste');
+      },
+    });
+  }
 
   // App de Android: pedir el permiso para leer las notificaciones de bancos y tarjetas
   function estadoAndroid() {
@@ -3787,6 +3988,51 @@ ${selectorVista('data-vista-inv')}</div>
       E.borradorResumen = clonar(configActiva().resumen || resumenInicial());
       if (rutaActual() !== 'resumen') { location.hash = '#/resumen'; return; }
       repintarEdicion();
+    },
+    'pest-personalizar': () => {
+      const ruta = rutaActual();
+      if (esCelular()) { abrirPersonalizarPestCelular(ruta); return; }
+      const g = configPest(ruta, false);
+      E.editandoPest = { ruta, cuadros: g && g.cuadros ? clonar(g.cuadros) : null };
+      render();
+    },
+    'pest-cancelar': () => { E.editandoPest = null; render(); },
+    'pest-restablecer': async () => {
+      const ruta = rutaActual();
+      const perfil = perfilActivo();
+      if (perfil && perfil.config.pestanias) { perfil.config.pestanias = { ...perfil.config.pestanias }; delete perfil.config.pestanias[ruta]; }
+      E.editandoPest = { ruta, cuadros: null };
+      await render();
+    },
+    'pest-listo': async () => {
+      const ed = E.editandoPest;
+      if (!ed) return;
+      const perfil = perfilActivo();
+      if (perfil) perfil.config.pestanias = { ...(perfil.config.pestanias || {}), [ed.ruta]: { cuadros: ed.cuadros } };
+      E.editandoPest = null;
+      await render();
+      await guardarApariencia(true);
+      toast('Listo: la pestaña quedó como la armaste');
+    },
+    'pest-ocultar': (el) => {
+      const ed = E.editandoPest;
+      if (!ed || !E.tableroPest) return;
+      const id = el.dataset.id;
+      const actual = E.tableroPest.layout.find((c) => c.id === id);
+      const resto = MFRejilla.quitar(E.tableroPest.layout, id);
+      ed.cuadros = resto.map(({ id: i, x, y, w, h }) => ({ id: i, x, y, w, h, visible: true }))
+        .concat(ed.cuadros.filter((c) => !c.visible && c.id !== id), actual ? [{ ...actual, visible: false }] : []);
+      render();
+    },
+    'pest-mostrar': (el) => {
+      const ed = E.editandoPest;
+      if (!ed) return;
+      const oculto = ed.cuadros.find((c) => c.id === el.dataset.id);
+      if (!oculto) return;
+      const visibles = E.tableroPest ? E.tableroPest.layout : [];
+      const nuevo = MFRejilla.insertar(visibles, oculto, E.tableroPest ? E.tableroPest.lim : null);
+      ed.cuadros = nuevo.map(({ id, x, y, w, h }) => ({ id, x, y, w, h, visible: true })).concat(ed.cuadros.filter((c) => !c.visible && c.id !== oculto.id));
+      render();
     },
     'resumen-cancelar': () => { E.editandoResumen = false; E.borradorResumen = null; repintarEdicion(); },
     'resumen-restablecer': () => { E.borradorResumen = resumenInicial(); repintarEdicion(); },
