@@ -1281,7 +1281,6 @@
           <label class="buscador">${svg('buscar', 19)}<span class="oculto-visual">Buscar movimientos</span>
             <input type="search" id="mov-buscar" data-cambio="buscar" placeholder="Buscar por detalle, nota o monto" value="${esc(E.filtros.q)}"></label>
           ${selectorMoneda(E.moneda, 'moneda', tasa)}
-          <button type="button" class="boton sec" data-accion="exportar">${svg('descargar', 19)}Exportar</button>
           <button type="button" class="boton" data-accion="nuevo-mov">${svg('mas', 19, 2.2)}Registrar gasto</button>
         </div>
       </header>
@@ -1291,6 +1290,8 @@
           ${chip('todos', 'Todos')}${chip('revisar', 'Por revisar')}${chip('manual', 'Manual', 'lapiz')}${chip('correo', 'Mail del banco', 'sobre')}${chip('whatsapp', 'Mensaje', 'chat')}${chip('audio', 'Audio', 'mic')}${chip('aviso', 'Aviso del banco', 'campana')}
         </div>
         <div class="filtros-der">
+          <label class="filtro-select">Cómo se cargó
+            <select data-cambio="filtro-origen"><option value="todos"${E.filtros.origen === 'todos' ? ' selected' : ''}>Todos</option><option value="revisar"${E.filtros.origen === 'revisar' ? ' selected' : ''}>Por revisar</option><option value="manual"${E.filtros.origen === 'manual' ? ' selected' : ''}>Manual</option><option value="correo"${E.filtros.origen === 'correo' ? ' selected' : ''}>Mail del banco</option><option value="whatsapp"${E.filtros.origen === 'whatsapp' ? ' selected' : ''}>Mensaje</option><option value="audio"${E.filtros.origen === 'audio' ? ' selected' : ''}>Audio</option><option value="aviso"${E.filtros.origen === 'aviso' ? ' selected' : ''}>Aviso del banco</option></select></label>
           <label class="filtro-select">Tipo
             <select data-cambio="filtro-tipo"><option value="">Todos</option><option value="gasto"${E.filtros.tipo === 'gasto' ? ' selected' : ''}>Gastos</option><option value="ingreso"${E.filtros.tipo === 'ingreso' ? ' selected' : ''}>Ingresos</option><option value="transferencia"${E.filtros.tipo === 'transferencia' ? ' selected' : ''}>Entre mis cuentas</option></select></label>
           <label class="filtro-select">Categoría
@@ -1351,6 +1352,8 @@
       <div><span class="etq">Por revisar</span><span class="val">${revisar}${revisar ? '<button type="button" class="chip ambar" style="font-family:var(--fuente);border:0;cursor:pointer" data-accion="filtro-origen" data-valor="revisar">Ver cuáles</button>' : ''}</span></div>`;
 
     document.querySelectorAll('[data-accion="filtro-origen"]').forEach((b) => b.setAttribute('aria-pressed', String(E.filtros.origen === b.dataset.valor)));
+    const selOrigen = document.querySelector('select[data-cambio="filtro-origen"]');
+    if (selOrigen) selOrigen.value = E.filtros.origen;
 
     if (!items.length) {
       const hayFiltros = E.filtros.origen !== 'todos' || E.filtros.categoria || E.filtros.medio || E.filtros.q || E.filtros.tipo;
@@ -4318,6 +4321,7 @@ ${selectorVista('data-vista-inv')}</div>
       E.movSel = null;
       render();
     }
+    else if (cambio === 'filtro-origen') { E.filtros.origen = el.value; pintarMovimientos(); }
     else if (cambio === 'filtro-tipo') { E.filtros.tipo = el.value; pintarMovimientos(); }
     else if (cambio === 'aviso-inv') {
       try { await api('PUT', `/inversiones/${el.dataset.id}/aviso`, { aviso: el.checked }); toast(el.checked ? 'Aviso activado' : 'Aviso desactivado'); }

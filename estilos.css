@@ -1340,3 +1340,13 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
 @media (max-width: 760px) {
   .p-simple .encabezado .acciones .chips-filtro { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 }
+
+/* 2.8.4: los filtros de Movimientos son todos listas, a la izquierda */
+.p-movimientos .filtros > .chips-filtro { display: none; }
+.p-movimientos .filtros-der { margin-left: 0; }
+@media (max-width: 760px) {
+  .p-movimientos .filtros-der { display: grid !important; grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 761px) {
+  .p-movimientos .filtro-select select { max-width: 150px; }
+}
