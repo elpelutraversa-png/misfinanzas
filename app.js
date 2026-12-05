@@ -2387,13 +2387,35 @@ ${selectorVista('data-vista-inv')}</div>
       </section>`;
     }
     if (!n.conectado) {
-      return `<section class="tarjeta pila" aria-labelledby="a-nube" style="grid-column:1/-1">${titulo}
-        <form class="pila" data-form="nube" autocomplete="off" novalidate style="max-width:560px">
-          <label class="campo"><span>Correo de tu usuario de la nube</span><input name="correo" type="email" autocomplete="username"></label>
+      // 2.6: Entrar / Crear cuenta (mismo estilo que el celular)
+      const pest = `<div class="segmentado" role="group" aria-label="Cuenta" style="align-self:flex-start">
+          <button type="button" data-accion="nube-modo" data-modo="entrar" aria-pressed="${E.nubeModo !== 'crear'}">Entrar</button>
+          <button type="button" data-accion="nube-modo" data-modo="crear" aria-pressed="${E.nubeModo === 'crear'}">Crear cuenta</button></div>`;
+      let cuerpo;
+      if (E.nubeModo === 'enviado') {
+        cuerpo = `<div class="pila" style="max-width:560px">
+          <strong>Revisá tu correo</strong>
+          <span>Te mandamos un mail a <b>${esc(E.nubeCorreo || '')}</b>. Tocá el link para confirmar tu cuenta y después entrá acá.</span>
+          <span class="texto-apagado">Si no aparece, mirá en Spam.</span>
+          <div class="acciones" style="justify-content:flex-start"><button type="button" class="boton" data-accion="nube-modo" data-modo="entrar">Ir a entrar</button></div></div>`;
+      } else if (E.nubeModo === 'crear') {
+        cuerpo = `${pest}<form class="pila" data-form="nube-crear" autocomplete="off" novalidate style="max-width:560px">
+          <label class="campo"><span>Correo</span><input name="correo" type="email" autocomplete="username" value="${esc(E.nubeCorreo || '')}"></label>
+          <label class="campo"><span>Contraseña</span><input name="clave" type="password" autocomplete="new-password"><span class="ayuda">Mínimo 8 letras o números</span></label>
+          <label class="campo"><span>Repetí la contraseña</span><input name="clave2" type="password" autocomplete="new-password"></label>
+          <div class="acciones" style="justify-content:flex-start"><button type="submit" class="boton">Crear cuenta</button></div>
+          <span class="texto-apagado" style="font-size:calc(14px * var(--letra))">Te mandamos un mail para confirmar. Tus datos quedan en tu cuenta, separados de los de cualquier otra persona.</span>
+        </form>`;
+      } else {
+        cuerpo = `${pest}<form class="pila" data-form="nube" autocomplete="off" novalidate style="max-width:560px">
+          <label class="campo"><span>Correo</span><input name="correo" type="email" autocomplete="username" value="${esc(E.nubeCorreo || '')}"></label>
           <label class="campo"><span>Contraseña</span><input name="clave" type="password" autocomplete="current-password"></label>
-          <div class="acciones" style="justify-content:flex-start"><button type="submit" class="boton">${svg('check', 18, 2.2)}Conectar esta PC</button></div>
+          <div class="acciones" style="justify-content:flex-start;flex-wrap:wrap"><button type="submit" class="boton">${svg('check', 18, 2.2)}Conectar esta PC</button>
+            <button type="button" class="boton texto" data-accion="nube-recuperar">¿Olvidaste tu contraseña?</button></div>
           <span class="texto-apagado" style="font-size:calc(14px * var(--letra))">La primera vez se suben tus datos de esta PC (antes se guarda una copia). Después, cada cambio se guarda en la nube y aparece en el celular.</span>
-        </form></section>`;
+        </form>`;
+      }
+      return `<section class="tarjeta pila" aria-labelledby="a-nube" style="grid-column:1/-1">${titulo}${cuerpo}</section>`;
     }
     return `<section class="tarjeta pila" aria-labelledby="a-nube" style="grid-column:1/-1">${titulo}${estado}
       <div class="acciones" style="justify-content:flex-start;flex-wrap:wrap">
@@ -3666,6 +3688,19 @@ ${selectorVista('data-vista-inv')}</div>
       try { await api('POST', '/nube/salir', {}); if (window.mfCambioDeCuenta) window.mfCambioDeCuenta(); toast('PC desconectada de la nube'); await refrescar(); }
       catch (e) { toast(e.message, true); }
     },
+    'nube-modo': async (el) => {
+      const f = document.querySelector('form[data-form^="nube"]');
+      if (f && f.correo && f.correo.value.trim()) E.nubeCorreo = f.correo.value.trim();
+      E.nubeModo = el.dataset.modo;
+      render();
+    },
+    'nube-recuperar': async () => {
+      const f = document.querySelector('form[data-form="nube"]');
+      const correo = f && f.correo ? f.correo.value.trim() : '';
+      if (!correo) { toast('Escribí tu correo y tocá de nuevo "¿Olvidaste tu contraseña?"', true); return; }
+      try { await api('POST', '/nube/recuperar', { correo }); toast('Si hay una cuenta con ese correo, te llegó un mail para elegir una contraseña nueva'); }
+      catch (e) { toast(e.message, true); }
+    },
     'nube-salir-web': async () => {
       const ok = await confirmar('¿Cerrar sesión en este celular?', 'Se borran los datos guardados en este celular (en la nube quedan). Para volver a entrar necesitás tu correo y contraseña.', 'Cerrar sesión');
       if (ok) PUENTE.salir();
@@ -4104,6 +4139,16 @@ ${selectorVista('data-vista-inv')}</div>
           toast('Listo: tus datos se subieron a la nube');
         }
         await refrescar();
+      } else if (tipo === 'nube-crear') {
+        const correo = form.correo.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { toast('Escribí un correo válido', true); return; }
+        if (form.clave.value.length < 8) { toast('La contraseña tiene que tener al menos 8 letras o números', true); return; }
+        if (form.clave.value !== form.clave2.value) { toast('Las dos contraseñas no coinciden', true); return; }
+        await api('POST', '/nube/crear', { correo, clave: form.clave.value });
+        E.nubeCorreo = correo;
+        E.nubeModo = 'enviado';
+        render();
+        return;
       } else if (tipo === 'whatsapp') {
         await api('PUT', '/whatsapp', { url: form.url.value.trim(), activo: form.activo.checked });
         toast('Guardado');
