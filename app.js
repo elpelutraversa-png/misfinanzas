@@ -2382,6 +2382,7 @@ ${selectorVista('data-vista-inv')}</div>
       return `<section class="tarjeta pila" aria-labelledby="a-nube" style="grid-column:1/-1">${titulo}${estado}
         <div class="acciones" style="justify-content:flex-start;flex-wrap:wrap">
           <button type="button" class="boton" data-accion="nube-sincronizar">${svg('refrescar', 18)}Sincronizar ahora</button>
+          <button type="button" class="boton sec" data-accion="nube-clave">Cambiar contraseña</button>
           <button type="button" class="boton texto peligro" data-accion="nube-salir-web">Cerrar sesión en este celular</button></div>
         <span class="texto-apagado">El mail del banco y los audios de WhatsApp se procesan en la PC: si está apagada, esperan hasta que la prendas.</span>
       </section>`;
@@ -2420,6 +2421,7 @@ ${selectorVista('data-vista-inv')}</div>
     return `<section class="tarjeta pila" aria-labelledby="a-nube" style="grid-column:1/-1">${titulo}${estado}
       <div class="acciones" style="justify-content:flex-start;flex-wrap:wrap">
         <button type="button" class="boton" data-accion="nube-sincronizar">${svg('refrescar', 18)}Sincronizar ahora</button>
+        <button type="button" class="boton sec" data-accion="nube-clave">Cambiar contraseña</button>
         <button type="button" class="boton texto peligro" data-accion="nube-salir">Desconectar esta PC</button></div>
     </section>`;
   }
@@ -3693,6 +3695,24 @@ ${selectorVista('data-vista-inv')}</div>
       if (f && f.correo && f.correo.value.trim()) E.nubeCorreo = f.correo.value.trim();
       E.nubeModo = el.dataset.modo;
       render();
+    },
+    'nube-clave': async () => {
+      abrirModal({
+        titulo: 'Cambiar contraseña', clase: 'chico',
+        cuerpo: `<label class="campo"><span>Contraseña nueva</span><input name="clave" type="password" autocomplete="new-password" data-foco><span class="ayuda">Mínimo 8 letras o números</span></label>
+          <label class="campo"><span>Repetí la contraseña</span><input name="clave2" type="password" autocomplete="new-password"></label>
+          <p class="form-error" role="alert"></p>`,
+        pie: '<span class="espacio"></span><button type="button" class="boton sec" data-cerrar-modal>Cancelar</button><button type="submit" class="boton">Guardar</button>',
+        alGuardar: async (form) => {
+          if (form.clave.value.length < 8) { errorForm(form, 'Tiene que tener al menos 8 letras o números.'); return; }
+          if (form.clave.value !== form.clave2.value) { errorForm(form, 'Las dos contraseñas no coinciden.'); return; }
+          try {
+            await api('POST', '/nube/clave', { clave: form.clave.value });
+            cerrarModal(true);
+            toast('Contraseña cambiada. Usala la próxima vez que entres en otro dispositivo.');
+          } catch (e) { errorForm(form, e.message); }
+        },
+      });
     },
     'nube-recuperar': async () => {
       const f = document.querySelector('form[data-form="nube"]');
