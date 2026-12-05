@@ -368,6 +368,7 @@
 
   async function cargarBase() {
     E.base = await api('GET', '/estado');
+    sincronizarAppsAvisos(E.base);
     if (!E.apariencia) {
       E.apariencia = E.base.apariencia || { version: 1, activa: 'Mi configuración', perfiles: [{ nombre: 'Mi configuración', config: configInicial() }] };
       aplicarApariencia();
@@ -1080,9 +1081,48 @@
   }
   // Apps de las que se leen avisos (mismas claves que LectorAvisos.java y avisos.py)
   const APPS_AVISOS = [['prex', 'Prex'], ['brou', 'BROU'], ['itau', 'Itaú'], ['santander', 'Santander'], ['bbva', 'BBVA'], ['scotiabank', 'Scotiabank'], ['hsbc', 'HSBC'], ['heritage', 'Heritage'], ['citi', 'Citi'], ['bna', 'Banco Nación'], ['bhu', 'BHU'], ['bandes', 'Bandes'], ['oca', 'OCA'], ['cabal', 'Cabal'], ['creditel', 'Creditel'], ['anda', 'ANDA'], ['passcard', 'Passcard'], ['creditosdirectos', 'Créditos Directos'], ['pronto', 'Pronto!'], ['clubdeleste', 'Club del Este'], ['lider', 'Lider'], ['diners', 'Diners Club'], ['amex', 'American Express'], ['fucac', 'Fucac'], ['mercadopago', 'Mercado Pago'], ['midinero', 'Midinero'], ['wallet', 'Google Wallet'], ['samsung', 'Samsung Wallet']];
+  // Apps elegidas: en el celular manda lo que tiene Android; en la PC, el ajuste compartido por la nube
+  function appsAvisosElegidas() {
+    const e = estadoAndroid();
+    if (e && e.apps && window.MFAndroid && window.MFAndroid.ponerAppAvisos) {
+      return new Set(Object.keys(e.apps).filter((k) => e.apps[k] === true));
+    }
+    const v = (E.base && E.base.ajustes && E.base.ajustes.avisos_apps) || '';
+    return new Set(v && v !== '-' ? v.split(',') : []);
+  }
+  function guardarAppsAvisos(activas) {
+    const v = [...activas].sort().join(',') || '-';
+    if (E.base && E.base.ajustes) E.base.ajustes.avisos_apps = v;
+    return api('PUT', '/ajustes', { avisos_apps: v }).catch(() => {});
+  }
+  // En el celular: aplica lo elegido desde la PC; la primera vez sube lo que ya tenía el celular
+  function sincronizarAppsAvisos(est) {
+    const A = window.MFAndroid;
+    const e = estadoAndroid();
+    if (!A || !A.ponerAppAvisos || !e || !e.apps || !est || !est.ajustes) return;
+    const actuales = new Set(Object.keys(e.apps).filter((k) => e.apps[k] === true));
+    const v = est.ajustes.avisos_apps || '';
+    if (!v) { if (actuales.size) guardarAppsAvisos(actuales); return; }
+    const quiero = new Set(v === '-' ? [] : v.split(','));
+    APPS_AVISOS.forEach(([k]) => {
+      if (quiero.has(k) !== actuales.has(k)) { try { A.ponerAppAvisos(k, quiero.has(k)); } catch (x) { /* nada */ } }
+    });
+  }
+  function seccionAvisosPC() {
+    const elegidas = appsAvisosElegidas();
+    const agregadas = APPS_AVISOS.filter(([k]) => elegidas.has(k)).sort((a, b) => a[1].localeCompare(b[1], 'es'));
+    return `<section class="tarjeta pila con-ayuda" aria-labelledby="a-avisos-banco" style="grid-column:1/-1">
+      <div class="tarjeta-cabeza"><div class="tarjeta-titulos"><h2 id="a-avisos-banco">Avisos de bancos y tarjetas</h2><span class="sub">El celular lee los avisos de estas apps</span></div></div>
+      <div class="chips-cat" aria-label="Apps de las que se leen avisos">${agregadas.length
+        ? agregadas.map(([, n]) => `<button type="button" data-accion="avisos-elegir" aria-pressed="true">${esc(n)}</button>`).join('')
+        : '<span class="texto-apagado">Todavía no agregaste ninguna app.</span>'}</div>
+      <div class="acciones" style="justify-content:flex-start"><button type="button" class="boton sec" data-accion="avisos-elegir">${svg('mas', 18, 2.2)}Agregar o quitar apps</button></div>
+      ${ayuda('avisos-android')}
+    </section>`;
+  }
   function seccionAvisosAndroid() {
     const e = estadoAndroid();
-    if (!e) return '';
+    if (!e) return seccionAvisosPC();
     const chip = e.permiso ? (e.registrado ? '<span class="chip verde">Activo</span>' : '<span class="chip ambar">Conectando…</span>')
       : '<span class="chip ambar">Falta permiso</span>';
     const linea = e.ultimo_detectado
@@ -3811,10 +3851,8 @@ ${selectorVista('data-vista-inv')}</div>
     'cerrar-aviso-android': () => { try { localStorage.setItem('mf-aviso-android', '1'); } catch (e) { /* nada */ } render(); },
     'avisos-permiso': () => { if (window.MFAndroid) window.MFAndroid.pedirPermisoAvisos(); },
     'avisos-elegir': () => {
-      const A = window.MFAndroid;
-      if (!A || !A.ponerAppAvisos) return;
-      const e = estadoAndroid() || {};
-      const activas = new Set(Object.keys(e.apps || {}).filter((k) => e.apps[k] === true));
+      const A = window.MFAndroid && window.MFAndroid.ponerAppAvisos ? window.MFAndroid : null;
+      const activas = appsAvisosElegidas();
       const lista = APPS_AVISOS.slice().sort((a, b) => a[1].localeCompare(b[1], 'es'));
       const filas = () => lista.map(([k, n]) => `<button type="button" class="fila-app" data-app="${k}" data-nombre="${esc(n.toLowerCase())}" aria-pressed="${activas.has(k)}">
           <span>${esc(n)}</span><span class="fila-app-marca">${activas.has(k) ? svg('check', 18, 2.4) : svg('mas', 18, 2)}</span></button>`).join('');
@@ -3838,8 +3876,9 @@ ${selectorVista('data-vista-inv')}</div>
             if (!b) return;
             const k = b.dataset.app;
             const nueva = !activas.has(k);
-            A.ponerAppAvisos(k, nueva);
+            if (A) { try { A.ponerAppAvisos(k, nueva); } catch (x) { /* nada */ } }
             if (nueva) activas.add(k); else activas.delete(k);
+            guardarAppsAvisos(activas);
             b.setAttribute('aria-pressed', String(nueva));
             b.querySelector('.fila-app-marca').innerHTML = nueva ? svg('check', 18, 2.4) : svg('mas', 18, 2);
           });
@@ -4455,6 +4494,7 @@ ${selectorVista('data-vista-inv')}</div>
         E.actAvisada = est.actualizacion.version;
         toast(`Hay una versión nueva (${est.actualizacion.version}): se instala sola cuando cierres la app`);
       }
+      sincronizarAppsAvisos(est);
       if (marca !== E.marcaCot || cambioDia || nuevosDelMail) {
         if (cambioDia && E.mes === sumarMes(hoyIso().slice(0, 7), -1)) E.mes = mesActual();
         if (cambioDia && hoyIso().slice(5) === '01-01' && E.anio === anioActual() - 1) E.anio = anioActual();
