@@ -1401,3 +1401,5 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
   .evo-plot, .cot-plot { height: 260px; }
   .leyenda-linea { gap: 6px 16px; }
 }
+
+.trazo.trazo-serie.baja { background: var(--graf-demas); }

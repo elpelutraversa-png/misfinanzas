@@ -1864,7 +1864,7 @@
     const linea3 = op.nombre3 && con3.length > 1
       ? puntos.map((p, i) => [p, i]).filter(([p]) => p.v3 !== null && p.v3 !== undefined).map(([p, i], k) => `${k ? 'L' : 'M'}${xs[i].toFixed(2)},${Y(p.v3).toFixed(2)}`).join('') : '';
     const referencia = op.previo !== null && op.previo !== undefined ? op.previo : valores[0];
-    const sube = valores[n - 1] >= referencia;
+    const sube = op.sube !== undefined ? op.sube : valores[n - 1] >= referencia;
     const marcas = [];
     for (let v = Math.ceil(bajo / paso) * paso; v <= alto + 1e-9; v += paso) if (Y(v) > 40 && Y(v) < 960) marcas.push(v);
     const cantEtq = Math.min(6, n);
@@ -2081,6 +2081,11 @@ ${selectorVista('data-vista-inv')}</div>
     return { factor: tasaHoy / tasaIni, desde: fechaCorta(fecha),
       ayuda: `US$ hoy: con el dólar de hoy (${dinero(tasaHoy, 'UYU')}). US$ ${fechaCorta(fecha, true)}: los mismos pesos con el dólar de ese día (${dinero(tasaIni, 'UYU')}).` };
   }
+  // la rayita de "Lo que valen" en la leyenda, del mismo color que la línea (verde si gana, rojo si pierde)
+  function pintarLeyenda(resumen, caja) {
+    const g = caja.querySelector('.grafico-area');
+    if (resumen && g) resumen.querySelectorAll('.trazo-serie').forEach((t) => t.classList.toggle('baja', g.classList.contains('baja')));
+  }
   async function pintarEvolucion(id) {
     const caja = document.getElementById('evo-grafico');
     if (!caja) return;
@@ -2116,7 +2121,8 @@ ${selectorVista('data-vista-inv')}</div>
         resumen.innerHTML = cabezaReal(reales[reales.length - 1], formato, mon === 'USD' ? 'En dólares de hoy, sin el efecto de la inflación (se pasa todo a pesos de hoy con la UI)' : 'En pesos de hoy, sin el efecto de la inflación (con la UI)')
           + LEYENDA_REAL('Lo que valen') + avisosSerie;
         const eje2r = ejeDolarInicial(s, mon, resumen);
-        caja.innerHTML = graficoArea(reales, { formato, nombre: 'Valor real de tus inversiones', nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías', eje2: eje2r });
+        caja.innerHTML = graficoArea(reales, { formato, nombre: 'Valor real de tus inversiones', nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías', eje2: eje2r, sube: reales[reales.length - 1].v >= reales[reales.length - 1].v2 });
+        pintarLeyenda(resumen, caja);
         return;
       }
     }
@@ -2132,7 +2138,9 @@ ${selectorVista('data-vista-inv')}</div>
       <div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que valen</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pusiste</span>${hayInfl ? LEYENDA_INFLACION : ''}</div>
       ${avisosSerie}`;
     const eje2 = ejeDolarInicial(s, mon, resumen);
-    caja.innerHTML = graficoArea(puntos, { formato, nombre: 'Lo que valen tus inversiones', nombre2: 'Lo que pusiste', nombre3: hayInfl ? 'Pusiste + inflación' : null, eje2 });
+    caja.innerHTML = graficoArea(puntos, { formato, nombre: 'Lo que valen tus inversiones', nombre2: 'Lo que pusiste', nombre3: hayInfl ? 'Pusiste + inflación' : null, eje2,
+      sube: (ultimoP.v - ultimoP.v2) - (puntos[0].v - puntos[0].v2) >= 0 });
+    pintarLeyenda(resumen, caja);
   }
 
   // ---------------------------------------------- detalle de una inversión
