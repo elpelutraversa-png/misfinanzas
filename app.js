@@ -2064,17 +2064,33 @@
       return { t: tiempoDe(f), v: pv * k, v2: pi * k, v3: pg * k, f: textoPunto(f) };
     }).filter(Boolean);
   }
-  const LEYENDA_REAL = (vale) => `<div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>${vale}</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pagaste</span><span><span class="trazo punteado-infl" aria-hidden="true"></span>Si no lo invertías</span></div>`;
-  function cabezaReal(p1, formato) {
+  // crudos[7]: índice de precios de EE. UU. (CPI) de ese día. Todo en dólares de hoy.
+  function puntosRealesUsd(crudos, monS) {
+    const ok = crudos.filter((p) => p[7] > 0 && (monS === 'USD' || p[3] > 0));
+    if (ok.length < 2) return [];
+    const cpiHoy = ok[ok.length - 1][7];
+    const usd = (x, tasa) => (monS === 'USD' ? x : x / tasa);
+    let pagado = 0;          // lo que pusiste, en dólares de hoy (cada aporte con la inflación desde ese día)
+    let guardados = 0;       // los mismos dólares, sin ajustar
+    let antes = 0;
+    return ok.map(([f, v, a, tasa, , , , cpi]) => {
+      const aUsd = usd(a, tasa);
+      const nuevo = aUsd - antes;
+      if (Math.abs(nuevo) > 0.005) { pagado += nuevo * (cpiHoy / cpi); guardados += nuevo; antes = aUsd; }
+      return { t: tiempoDe(f), v: usd(v, tasa) * (cpiHoy / cpi), v2: pagado, v3: guardados * (cpiHoy / cpi), f: textoPunto(f) };
+    });
+  }
+  const LEYENDA_REAL = (vale, sin) => `<div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>${vale}</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pagaste</span><span><span class="trazo punteado-infl" aria-hidden="true"></span>${sin || 'Si no lo invertías'}</span></div>`;
+  function cabezaReal(p1, formato, deDonde) {
     const gana = p1.v - p1.v2;
     const pct = p1.v2 ? (gana / p1.v2) * 100 : null;
     const pierde = p1.v3 - p1.v2;
     const pctSin = p1.v2 ? (pierde / p1.v2) * 100 : null;
     return `<div class="serie-cabeza"><span class="serie-valor">${esc(formato(p1.v))}</span>
         <span class="serie-cambio ${gana >= 0 ? 'sube' : 'baja'}">${gana >= 0 ? FLECHA_SUBE : FLECHA_BAJA}${esc(formato(Math.abs(gana)))}${pct !== null ? ` (${esc(porcentaje(pct, true, 2))})` : ''}
-          <span class="texto-apagado">de ${gana >= 0 ? 'ganancia' : 'pérdida'} real, ya descontada la inflación</span></span>
+          <span class="texto-apagado">de ${gana >= 0 ? 'ganancia' : 'pérdida'} real, ya descontada la inflación${deDonde ? ` ${deDonde}` : ''}</span></span>
         <span class="serie-cambio ${pierde >= 0 ? 'sube' : 'baja'}">${pierde >= 0 ? FLECHA_SUBE : FLECHA_BAJA}${esc(formato(Math.abs(pierde)))}${pctSin !== null ? ` (${esc(porcentaje(pctSin, true, 2))})` : ''}
-          <span class="texto-apagado">si no lo hubieras invertido</span></span></div>`;
+          <span class="texto-apagado">${deDonde ? 'si guardabas los dólares' : 'si no lo hubieras invertido'}</span></span></div>`;
   }
   function cargandoGrafico(texto) {
     return `<div class="ga-cargando" role="status"><span class="girando" aria-hidden="true"></span>${esc(texto || 'Armando la gráfica…')}</div>`;
@@ -2153,7 +2169,16 @@
     }
     const avisosSerie = `${s.aviso ? `<span class="aviso-color">${svg('alerta', 16)}${esc(s.aviso)}</span>` : ''}
       ${s.aproximado && s.aproximado.length ? `<span class="aviso-color">${svg('alerta', 16)}Sin historia de precios de ${esc(s.aproximado.join(', '))}: se usó el precio de hoy.</span>` : ''}`;
-    if ((E.vistaInv || leerVistaInv()) === 'real') {
+    if ((E.vistaInv || leerVistaInv()) === 'real' && mon === 'USD') {
+      // En dólares: se descuenta la inflación de EE. UU. (no la de Uruguay)
+      const realesUsd = puntosRealesUsd(s.puntos, monS);
+      if (realesUsd.length >= 2) {
+        resumen.innerHTML = cabezaReal(realesUsd[realesUsd.length - 1], formato) + LEYENDA_REAL('Lo que valen') + avisosSerie;
+        caja.innerHTML = graficoArea(realesUsd, { formato, nombre: `Valor real de ${nombre} en dólares`, nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías', bicolor: true });
+        return;
+      }
+    }
+    if ((E.vistaInv || leerVistaInv()) === 'real' && mon !== 'USD') {
       const conUi = s.puntos.filter((p) => p[5]);
       const fin = conUi[conUi.length - 1];
       const aPesos = (x, tasa) => (monS === 'USD' ? (tasa ? x * tasa : null) : x);
