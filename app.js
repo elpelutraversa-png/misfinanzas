@@ -1845,9 +1845,10 @@
     const holgura = (max - min) * 0.12 || Math.abs(max) * 0.01 || 1;
     min -= holgura;
     max += holgura;
-    const paso = pasoLindo((max - min) / 5);
-    const bajo = Math.floor(min / paso) * paso;
-    const alto = Math.ceil(max / paso) * paso;
+    const paso = pasoLindo((max - min) / 4);
+    // ajustado a los datos (sin bandas vacías arriba y abajo); las líneas guía caen en números redondos
+    const bajo = min;
+    const alto = max;
     const decimales = paso >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(paso) - 1e-9));
     const formatoEje = op.formatoEje || ((v) => (Math.abs(alto) >= 10000 ? numeroCorto(v) : numeroTexto(v, decimales)));
     const n = puntos.length;
@@ -1865,14 +1866,16 @@
     const referencia = op.previo !== null && op.previo !== undefined ? op.previo : valores[0];
     const sube = valores[n - 1] >= referencia;
     const marcas = [];
-    for (let v = bajo + paso; v < alto - paso / 4; v += paso) marcas.push(v);
+    for (let v = Math.ceil(bajo / paso) * paso; v <= alto + 1e-9; v += paso) if (Y(v) > 40 && Y(v) < 960) marcas.push(v);
     const cantEtq = Math.min(6, n);
     const etiquetas = [];
     for (let k = 0; k < cantEtq; k++) {
       const i = Math.round((k * (n - 1)) / (cantEtq - 1));
       const pos = xs[i] / 10;
       const mover = k === 0 ? '0' : k === cantEtq - 1 ? '-100%' : '-50%';
-      etiquetas.push(`<span style="left:${pos.toFixed(2)}%;transform:translateX(${mover})">${esc(etiquetaEje(puntos[i].t, t1 - t0, op.intradia))}</span>`);
+      // en el celular quedan la primera, la del medio y la última (si no, se pisan)
+      const menor = k !== 0 && k !== cantEtq - 1 && k !== Math.round((cantEtq - 1) / 2);
+      etiquetas.push(`<span${menor ? ' class="etq-menor"' : ''} style="left:${pos.toFixed(2)}%;transform:translateX(${mover})">${esc(etiquetaEje(puntos[i].t, t1 - t0, op.intradia))}</span>`);
     }
     const ultimo = puntos[n - 1];
     const masAlto = valores.indexOf(Math.max(...valores));

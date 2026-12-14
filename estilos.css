@@ -851,7 +851,7 @@ html[data-gesto-recuadro="sw"] * { cursor: nesw-resize !important; }
 .ga-linea2 { fill: none; stroke: var(--trazo-pres); stroke-width: 1.5; stroke-dasharray: 5 5; }
 .ga-linea3 { fill: none; stroke: var(--trazo-infl); stroke-width: 2; stroke-dasharray: 1.5 4; stroke-linecap: round; }
 #kpi-real { display: block; }
-.evo-titulos { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.evo-titulos { display: flex; align-items: flex-start !important; gap: 12px; flex-wrap: wrap; }
 .serie-cabeza .serie-base { flex-basis: 100%; font-size: calc(13px * var(--letra)); }
 .det-controles { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .trazo.punteado-infl { height: 0; background: none; border-top: 2.5px dotted var(--trazo-infl); }
@@ -1384,3 +1384,20 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
 .lienzo > .recuadro > .tirador { position: absolute !important; margin: 0 !important; padding: 0 !important; background: transparent !important; border: 0 !important; display: block !important; grid-column-end: auto !important; }
 .lienzo > .recuadro > .editor-rec { position: absolute !important; margin: 0 !important; padding: 4px !important; display: flex !important; flex-direction: row !important;
   background: var(--tarjeta) !important; border: 1px solid var(--borde-control) !important; grid-column-end: auto !important; }
+
+/* 2.9.2: gráficas de línea en el celular: a todo el ancho, el eje adentro y sin fechas encimadas */
+@media (max-width: 760px) {
+  .grafico-area, .grafico-area:has(.ga-eje-y.doble) { padding-right: 8px; }
+  .tarjeta-cabeza:has(> .evo-titulos) { align-items: stretch !important; }
+  .evo-titulos { width: 100%; justify-content: space-between; align-items: center; }
+  .evo-titulos > .vista-inv { margin: 0; align-self: flex-start; }
+  .evo-titulos + .segmentado, .tarjeta-cabeza > .segmentado { width: 100%; justify-content: space-between; }
+  .ga-eje-y span, .ga-eje-y.doble span { left: auto; right: 2px; transform: translateY(calc(-100% - 3px)); font-size: calc(11.5px * var(--letra));
+    background: color-mix(in srgb, var(--tarjeta) 80%, transparent); padding: 0 4px; border-radius: 4px; }
+  .ga-eje-y.doble small, .ga-eje-y.doble .ga-eje-tit { display: none; }
+  .ga-eje-y.doble b { min-width: 0; }
+  .ga-eje-x .etq-menor { display: none; }
+  .ga-plot { min-height: 200px; }
+  .evo-plot, .cot-plot { height: 260px; }
+  .leyenda-linea { gap: 6px 16px; }
+}
