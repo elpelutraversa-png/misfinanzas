@@ -1832,6 +1832,24 @@
   }
 
   // puntos: [{t (ms), v, v2?, f (texto de la fecha)}] · op: {formato, formatoEje, nombre, nombre2, previo, intradia}
+  // La línea por tramos: verde donde sube, roja donde baja
+  function tramosColor(puntos, xs, Y, id) {
+    const tramos = [];
+    for (let i = 1; i < puntos.length; i++) {
+      const sube = puntos[i].v >= puntos[i - 1].v;
+      const ult = tramos[tramos.length - 1];
+      const punto = `L${xs[i].toFixed(2)},${Y(puntos[i].v).toFixed(2)}`;
+      if (ult && ult.sube === sube) ult.d += punto;
+      else tramos.push({ sube, d: `M${xs[i - 1].toFixed(2)},${Y(puntos[i - 1].v).toFixed(2)}${punto}` });
+    }
+    // la estela de cada tramo, del mismo color que la línea
+    const estelas = tramos.map((t) => {
+      const xIni = t.d.slice(1, t.d.indexOf(','));
+      const xFin = t.d.slice(t.d.lastIndexOf('L') + 1, t.d.lastIndexOf(','));
+      return `<path d="${t.d}L${xFin},1000L${xIni},1000Z" fill="url(#${id}-${t.sube ? 's' : 'b'})"/>`;
+    }).join('');
+    return estelas + tramos.map((t) => `<path class="ga-linea ${t.sube ? 'tramo-sube' : 'tramo-baja'}" d="${t.d}" vector-effect="non-scaling-stroke"/>`).join('');
+  }
   function graficoArea(puntos, op) {
     if (puntos.length < 2) return '';
     const id = `ga${++numGrafico}`;
@@ -1850,7 +1868,7 @@
     const bajo = min;
     const alto = max;
     const decimales = paso >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(paso) - 1e-9));
-    const formatoEje = op.formatoEje || ((v) => (Math.abs(alto) >= 10000 ? numeroCorto(v) : numeroTexto(v, decimales)));
+    const formatoEje = op.formatoEje || ((v) => (Math.abs(alto) >= 10000 && paso >= 1000 ? numeroCorto(v) : numeroTexto(v, decimales)));
     const n = puntos.length;
     const t0 = puntos[0].t;
     const t1 = puntos[n - 1].t;
@@ -1887,7 +1905,8 @@
     while (GRAFICOS.size > 24) GRAFICOS.delete(GRAFICOS.keys().next().value);
     const previo = op.previo !== null && op.previo !== undefined
       ? `<span class="ga-previo-etq" style="top:${(Y(op.previo) / 10).toFixed(2)}%">Cierre anterior · ${esc(formato(op.previo))}</span>` : '';
-    return `<div class="grafico-area ${sube ? 'sube' : 'baja'}" id="${id}" tabindex="0" role="img" aria-label="${esc(resumen)}">
+    const ultimaSube = n > 1 ? puntos[n - 1].v >= puntos[n - 2].v : sube;
+    return `<div class="grafico-area ${op.bicolor ? `bicolor ${ultimaSube ? 'fin-sube' : 'fin-baja'}` : sube ? 'sube' : 'baja'}" id="${id}" tabindex="0" role="img" aria-label="${esc(resumen)}">
         <div class="ga-plot">
           <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
             <defs><linearGradient id="${id}-g" x1="0" y1="0" x2="0" y2="1">
@@ -1895,10 +1914,10 @@
             ${marcas.map((v) => `<line class="ga-rejilla" x1="0" x2="1000" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('')}
             <line class="ga-base" x1="0" x2="1000" y1="1000" y2="1000" vector-effect="non-scaling-stroke"/>
             ${op.previo !== null && op.previo !== undefined ? `<line class="ga-previo" x1="0" x2="1000" y1="${Y(op.previo).toFixed(2)}" y2="${Y(op.previo).toFixed(2)}" vector-effect="non-scaling-stroke"/>` : ''}
-            <path d="${linea}L1000,1000L0,1000Z" fill="url(#${id}-g)"/>
+            ${op.bicolor ? `<defs>${['s', 'b'].map((k) => `<linearGradient id="${id}-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--graf-${k === 's' ? 'sobro' : 'demas'});stop-opacity:var(--ga-estela)"/><stop offset="1" style="stop-color:var(--graf-${k === 's' ? 'sobro' : 'demas'});stop-opacity:0"/></linearGradient>`).join('')}</defs>` : `<path d="${linea}L1000,1000L0,1000Z" fill="url(#${id}-g)"/>`}
             ${linea2 ? `<path class="ga-linea2" d="${linea2}" vector-effect="non-scaling-stroke"/>` : ''}
             ${linea3 ? `<path class="ga-linea3" d="${linea3}" vector-effect="non-scaling-stroke"/>` : ''}
-            <path class="ga-linea" d="${linea}" vector-effect="non-scaling-stroke"/>
+            ${op.bicolor ? tramosColor(puntos, xs, Y, id) : `<path class="ga-linea" d="${linea}" vector-effect="non-scaling-stroke"/>`}
           </svg>
           <div class="ga-eje-y${op.eje2 ? ' doble' : ''}" aria-hidden="true">${marcas.map((v) => `<span style="top:${(Y(v) / 10).toFixed(2)}%">${op.eje2 ? `<b>${esc(formatoEje(v))}</b><small>${esc(formatoEje(v * op.eje2.factor))}</small>` : esc(formatoEje(v))}</span>`).join('')}${op.eje2 ? `<span class="ga-eje-tit" title="${esc(op.eje2.ayuda)}"><b>Hoy</b><small>${esc(op.eje2.desde)}</small></span>` : ''}</div>
           ${previo}
@@ -2046,7 +2065,7 @@
     }).filter(Boolean);
   }
   const LEYENDA_REAL = (vale) => `<div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>${vale}</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pagaste</span><span><span class="trazo punteado-infl" aria-hidden="true"></span>Si no lo invertías</span></div>`;
-  function cabezaReal(p1, formato, base) {
+  function cabezaReal(p1, formato) {
     const gana = p1.v - p1.v2;
     const pct = p1.v2 ? (gana / p1.v2) * 100 : null;
     const pierde = p1.v3 - p1.v2;
@@ -2055,8 +2074,7 @@
         <span class="serie-cambio ${gana >= 0 ? 'sube' : 'baja'}">${gana >= 0 ? FLECHA_SUBE : FLECHA_BAJA}${esc(formato(Math.abs(gana)))}${pct !== null ? ` (${esc(porcentaje(pct, true, 2))})` : ''}
           <span class="texto-apagado">de ${gana >= 0 ? 'ganancia' : 'pérdida'} real, ya descontada la inflación</span></span>
         <span class="serie-cambio ${pierde >= 0 ? 'sube' : 'baja'}">${pierde >= 0 ? FLECHA_SUBE : FLECHA_BAJA}${esc(formato(Math.abs(pierde)))}${pctSin !== null ? ` (${esc(porcentaje(pctSin, true, 2))})` : ''}
-          <span class="texto-apagado">si no lo hubieras invertido</span></span>
-        <span class="texto-apagado serie-base">${esc(base)}</span></div>`;
+          <span class="texto-apagado">si no lo hubieras invertido</span></span></div>`;
   }
   function cargandoGrafico(texto) {
     return `<div class="ga-cargando" role="status"><span class="girando" aria-hidden="true"></span>${esc(texto || 'Armando la gráfica…')}</div>`;
@@ -2064,9 +2082,22 @@
 
   // ---------------------------------------------- evolución de las inversiones
   function tarjetaEvolucion(d, cv, mon) {
-    return `<div class="tarjeta-cabeza" style="align-items:center"><div class="tarjeta-titulos evo-titulos"><h2 id="t-evo">Evolución de tus inversiones</h2>
-${selectorVista('data-vista-inv')}</div>
-        ${selectorRango('data-rango-inv', E.rangoInv, ['1M', '6M', 'AA', '1A', '5A', 'MAX'], 'Período de la evolución')}</div>
+    const lista = (d.items || []).concat(d.cerradas || []);
+    if (E.evoModo === 'individual' && !lista.some((x) => x.id === E.evoInv)) E.evoInv = lista.length ? lista[0].id : null;
+    const individual = E.evoModo === 'individual' && E.evoInv;
+    const vista = E.vistaInv || (E.vistaInv = leerVistaInv());
+    const tasa = d.tasa_usd ? d.tasa_usd.valor : null;
+    return `<div class="evo-cabeza">
+        <div class="evo-fila"><h2 id="t-evo">Evolución</h2>
+          <div class="segmentado chico" role="group" aria-label="Qué inversiones ver">
+            <button type="button" data-evo-modo="global" aria-pressed="${!individual}">Global</button><button type="button" data-evo-modo="individual" aria-pressed="${!!individual}"${lista.length ? '' : ' disabled'}>Individuales</button></div>
+          ${individual ? `<label class="evo-elegir"><span class="oculto-visual">Inversión</span><select data-evo-inv>${lista.map((x) => `<option value="${x.id}"${x.id === E.evoInv ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label>` : ''}
+          <div class="segmentado chico vista-inv" role="group" aria-label="Cómo ver la gráfica">
+            <button type="button" data-vista-inv="real" aria-pressed="${vista === 'real'}" title="Sin el efecto de la inflación">Real</button><button type="button" data-vista-inv="nominal" aria-pressed="${vista !== 'real'}" title="Lo que vale cada día">Nominal</button></div>
+          <div class="evo-moneda">${selectorMoneda(mon, 'moneda-inv', tasa)}</div>
+          ${selectorRango('data-rango-inv', E.rangoInv, ['1M', '6M', 'AA', '1A', '5A', 'MAX'], 'Período de la evolución')}
+        </div>
+      </div>
       <div id="evo-resumen"></div>
       <div class="evo-plot" id="evo-grafico">${cargandoGrafico('Armando la evolución con las cotizaciones de cada día…')}</div>`;
   }
@@ -2091,56 +2122,60 @@ ${selectorVista('data-vista-inv')}</div>
     if (!caja) return;
     caja.innerHTML = cargandoGrafico('Armando la evolución con las cotizaciones de cada día…');
     const rango = E.rangoInv;
+    const individual = E.evoModo === 'individual' && E.evoInv ? E.evoInv : null;
     let s;
     try {
-      s = await api('GET', `/series/cartera?rango=${rango}`);
+      s = await api('GET', individual ? `/series/inversion/${individual}?rango=${rango}` : `/series/cartera?rango=${rango}`);
     } catch (e) {
       if (vigente(id)) caja.innerHTML = vacio('x', 'No se pudo armar la gráfica', esc(e.message));
       return;
     }
-    if (!vigente(id) || rango !== E.rangoInv || !document.getElementById('evo-grafico')) return;
+    if (!vigente(id) || rango !== E.rangoInv || (individual || null) !== (E.evoModo === 'individual' ? E.evoInv : null) || !document.getElementById('evo-grafico')) return;
     const mon = E.monedaInv;
-    const conv = (v, tasa) => (mon === 'UYU' ? (tasa ? v * tasa : null) : v);
-    const puntos = s.puntos.map(([f, v, a, tasa, infl]) => ({ t: tiempoDe(f), v: conv(v, tasa), v2: conv(a, tasa), v3: infl === null || infl === undefined ? null : conv(infl, tasa), f: textoPunto(f) }))
-      .filter((p) => p.v !== null);
+    const monS = individual ? s.moneda : 'USD';
+    // de la moneda de la serie a la elegida (US$ o $U), con el dólar de cada día
+    const aMon = (x, tasa) => {
+      if (x === null || x === undefined) return null;
+      if (mon === monS) return x;
+      if (!tasa) return null;
+      return mon === 'UYU' ? x * tasa : x / tasa;
+    };
     const formato = (v) => dinero(v, mon, { redondo: Math.abs(v) >= 1000 });
     const resumen = document.getElementById('evo-resumen');
-    const crudoFin = s.puntos[s.puntos.length - 1];
-    const kpiReal = document.getElementById('kpi-real');
-    if (kpiReal && crudoFin && crudoFin[4] > 0) {
-      const pct = (crudoFin[1] / crudoFin[4] - 1) * 100;
-      kpiReal.innerHTML = delta(pct, porcentaje(pct, true, 1) + ' vs. inflación');
+    const nombre = individual ? s.nombre : 'tus inversiones';
+    if (!individual) {
+      const crudoFin = s.puntos[s.puntos.length - 1];
+      const kpiReal = document.getElementById('kpi-real');
+      if (kpiReal && crudoFin && crudoFin[4] > 0) {
+        const pct = (crudoFin[1] / crudoFin[4] - 1) * 100;
+        kpiReal.innerHTML = delta(pct, porcentaje(pct, true, 1) + ' vs. inflación');
+      }
     }
     const avisosSerie = `${s.aviso ? `<span class="aviso-color">${svg('alerta', 16)}${esc(s.aviso)}</span>` : ''}
       ${s.aproximado && s.aproximado.length ? `<span class="aviso-color">${svg('alerta', 16)}Sin historia de precios de ${esc(s.aproximado.join(', '))}: se usó el precio de hoy.</span>` : ''}`;
     if ((E.vistaInv || leerVistaInv()) === 'real') {
       const conUi = s.puntos.filter((p) => p[5]);
       const fin = conUi[conUi.length - 1];
-      const reales = fin ? puntosReales(s.puntos, (x, tasa) => (tasa ? x * tasa : null), fin[5], mon === 'USD' ? fin[3] : 1) : [];
+      const aPesos = (x, tasa) => (monS === 'USD' ? (tasa ? x * tasa : null) : x);
+      const divisor = fin ? (mon === 'USD' ? fin[3] : 1) : null;
+      const reales = fin && divisor ? puntosReales(s.puntos, aPesos, fin[5], divisor) : [];
       if (reales.length >= 2) {
-        resumen.innerHTML = cabezaReal(reales[reales.length - 1], formato, mon === 'USD' ? 'En dólares de hoy, sin el efecto de la inflación (se pasa todo a pesos de hoy con la UI)' : 'En pesos de hoy, sin el efecto de la inflación (con la UI)')
-          + LEYENDA_REAL('Lo que valen') + avisosSerie;
-        const eje2r = ejeDolarInicial(s, mon, resumen);
-        caja.innerHTML = graficoArea(reales, { formato, nombre: 'Valor real de tus inversiones', nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías', eje2: eje2r, sube: reales[reales.length - 1].v >= reales[reales.length - 1].v2 });
-        pintarLeyenda(resumen, caja);
+        resumen.innerHTML = cabezaReal(reales[reales.length - 1], formato) + LEYENDA_REAL('Lo que valen') + avisosSerie;
+        const eje2r = individual ? null : ejeDolarInicial(s, mon, resumen);
+        caja.innerHTML = graficoArea(reales, { formato, nombre: `Valor real de ${nombre}`, nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías', eje2: eje2r, bicolor: true });
         return;
       }
     }
+    const puntos = s.puntos.map(([f, v, , tasa]) => ({ t: tiempoDe(f), v: aMon(v, tasa), f: textoPunto(f) })).filter((p) => p.v !== null);
     if (puntos.length < 2) {
       resumen.innerHTML = '';
       caja.innerHTML = vacio('tendencia', 'Todavía no hay historia', 'Cuando tus inversiones tengan más de un día, acá vas a ver cómo evolucionan.');
       return;
     }
     const texto = rango === 'MAX' ? `desde el ${fechaCorta(s.puntos[0][0], true)}` : RANGOS_TXT[rango][1];
-    const ultimoP = puntos[puntos.length - 1];
-    const hayInfl = ultimoP.v3 !== null && ultimoP.v3 !== undefined;
-    resumen.innerHTML = `${cabezaGanancia(puntos[0], ultimoP, formato, texto)}${lineaInflacion(ultimoP, formato)}
-      <div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que valen</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pusiste</span>${hayInfl ? LEYENDA_INFLACION : ''}</div>
-      ${avisosSerie}`;
-    const eje2 = ejeDolarInicial(s, mon, resumen);
-    caja.innerHTML = graficoArea(puntos, { formato, nombre: 'Lo que valen tus inversiones', nombre2: 'Lo que pusiste', nombre3: hayInfl ? 'Pusiste + inflación' : null, eje2,
-      sube: (ultimoP.v - ultimoP.v2) - (puntos[0].v - puntos[0].v2) >= 0 });
-    pintarLeyenda(resumen, caja);
+    resumen.innerHTML = cabezaSerie(puntos[puntos.length - 1].v, puntos[0].v, formato, texto)
+      + `<div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que ${individual ? 'vale' : 'valen'}</span></div>${avisosSerie}`;
+    caja.innerHTML = graficoArea(puntos, { formato, nombre: `Lo que ${individual ? 'vale' : 'valen'} ${nombre}`, bicolor: true });
   }
 
   // ---------------------------------------------- detalle de una inversión
@@ -2193,19 +2228,18 @@ ${selectorVista('data-vista-inv')}</div>
             const reales = puntosReales(s.puntos, (x, tasa) => (monS === 'USD' ? (tasa ? x * tasa : null) : x), base[1], 1);
             if (reales.length >= 2) {
               const fPesos = (v) => dinero(v, 'UYU');
-              resumen.innerHTML = cabezaReal(reales[reales.length - 1], fPesos, `En pesos del ${fechaCorta(inv.fecha_inicio, true)} (el día que invertiste), sin el efecto de la inflación`)
+              resumen.innerHTML = cabezaReal(reales[reales.length - 1], fPesos)
                 + LEYENDA_REAL('Lo que vale') + (s.aviso ? `<span class="aviso-color">${svg('alerta', 16)}${esc(s.aviso)}</span>` : '');
-              caja.innerHTML = graficoArea(reales, { formato: fPesos, nombre: `Valor real de ${inv.nombre}`, nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías' });
+              caja.innerHTML = graficoArea(reales, { formato: fPesos, nombre: `Valor real de ${inv.nombre}`, nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías', bicolor: true });
               return;
             }
           }
           const texto = pedido === 'MAX' ? `desde el ${fechaCorta(s.puntos[0][0], true)}` : RANGOS_TXT[pedido][1];
           const ultimoP = puntos[puntos.length - 1];
-          const hayInfl = ultimoP.v3 !== null && ultimoP.v3 !== undefined;
-          resumen.innerHTML = cabezaSerie(ultimoP.v, puntos[0].v, formato, texto) + lineaInflacion(ultimoP, formato)
-            + (hayInfl ? `<div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que vale</span><span><span class="trazo punteado" aria-hidden="true"></span>Lo que pusiste</span>${LEYENDA_INFLACION}</div>` : '')
+          resumen.innerHTML = cabezaSerie(ultimoP.v, puntos[0].v, formato, texto)
+            + '<div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que vale</span></div>'
             + (s.aviso ? `<span class="aviso-color">${svg('alerta', 16)}${esc(s.aviso)}</span>` : '');
-          caja.innerHTML = graficoArea(puntos, { formato, nombre: inv.nombre, nombre2: 'Lo que pusiste', nombre3: hayInfl ? 'Pusiste + inflación' : null });
+          caja.innerHTML = graficoArea(puntos, { formato, nombre: inv.nombre, bicolor: true });
         };
         form.addEventListener('click', (ev) => {
           const vista = ev.target.closest('[data-vista-det]');
@@ -4571,6 +4605,16 @@ ${selectorVista('data-vista-inv')}</div>
       pintarEvolucion(renderId);
       return;
     }
+    const modo = ev.target.closest && ev.target.closest('[data-evo-modo]');
+    if (modo && !modo.closest('#capa-modal')) {
+      E.evoModo = modo.dataset.evoModo;
+      if (E.evoModo === 'individual' && !E.evoInv && E.datos.inv) {
+        const l = (E.datos.inv.items || []).concat(E.datos.inv.cerradas || []);
+        E.evoInv = l.length ? l[0].id : null;
+      }
+      render();
+      return;
+    }
     const b = ev.target.closest && ev.target.closest('[data-rango-inv], [data-rango-cot]');
     if (!b || b.closest('#capa-modal')) return;
     ev.preventDefault();
@@ -4639,6 +4683,7 @@ ${selectorVista('data-vista-inv')}</div>
     }
   });
   document.addEventListener('change', (ev) => {
+    if (ev.target.matches && ev.target.matches('[data-evo-inv]')) { E.evoInv = Number(ev.target.value); pintarEvolucion(renderId); return; }
     if (ev.target.id === 'dias-aviso' && ev.target.form) ev.target.form.requestSubmit();
   });
   document.addEventListener('submit', async (ev) => {

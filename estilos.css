@@ -1403,3 +1403,23 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
 }
 
 .trazo.trazo-serie.baja { background: var(--graf-demas); }
+
+/* 2.9.4: evolución con Global / Individuales y línea de dos colores */
+.evo-cabeza { display: flex; flex-direction: column; gap: 10px; }
+.evo-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.evo-fila h2 { margin-right: 4px; }
+.evo-fila .rangos { margin-left: auto; }
+.evo-elegir select { min-width: 180px; max-width: 100%; }
+.evo-moneda .segmentado button { padding-inline: 12px; }
+.grafico-area.bicolor { --ga-color: var(--sec); --ga-relleno: 0.10; --ga-estela: 0.22; }
+[data-tema="oscuro"] .grafico-area.bicolor { --ga-estela: 0.30; }
+.grafico-area.bicolor .ga-linea.tramo-sube { stroke: var(--graf-sobro); }
+.grafico-area.bicolor .ga-linea.tramo-baja { stroke: var(--graf-demas); }
+.grafico-area.bicolor.fin-sube .ga-punto { background: var(--graf-sobro); }
+.grafico-area.bicolor.fin-baja .ga-punto { background: var(--graf-demas); }
+.trazo.trazo-serie, .trazo.trazo-serie.baja { background: linear-gradient(90deg, var(--graf-sobro) 50%, var(--graf-demas) 50%); }
+@media (max-width: 760px) {
+  .evo-fila .rangos { margin-left: 0; width: 100%; justify-content: space-between; }
+  .evo-elegir { flex: 1 1 100%; }
+  .evo-elegir select { width: 100%; }
+}
