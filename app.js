@@ -1954,7 +1954,7 @@
     if (g.op.eje2) {   // el mismo valor con el dólar del día inicial (la segunda escala del eje)
       const otro = document.createElement('span');
       otro.className = 'ga-tip-eje2';
-      otro.textContent = `Con el dólar del ${g.op.eje2.desde}: ${g.formato(p.v * g.op.eje2.factor)}`;
+      otro.textContent = `En dólares del ${g.op.eje2.desde}: ${g.formato(p.v * g.op.eje2.factor)}`;
       tip.append(otro);
     }
     if (g.op.nombre2 && p.v2 !== null && p.v2 !== undefined) {
@@ -2119,16 +2119,18 @@
   }
   // Segunda escala del eje (solo en dólares): los mismos pesos pasados a dólares con el dólar
   // del primer día de la gráfica (en "Máx", el día que empezaste a invertir)
-  // Segunda escala (azul): los mismos pesos con el dólar del día que invertiste (sin ajustar nada)
+  // Segunda escala (azul), en la vista Real: lo mismo pero en pesos de aquel día (sin la UI)
+  // pasados con el dólar de aquel día. En el primer día da justo lo que valía tu plata en dólares ese día.
   function ejeDolarInicial(s, mon) {
-    const conTasa = s.puntos.filter((p) => p[3] > 0);
-    if (mon !== 'USD' || !conTasa.length) return null;
-    const tasaHoy = conTasa[conTasa.length - 1][3];
-    const tasaIni = s.tasa_inicio || conTasa[0][3];
-    const fecha = s.inicio || conTasa[0][0];
-    return { factor: tasaHoy / tasaIni, desde: fechaCorta(fecha),
-      ayuda: `US$ hoy: con el dólar de hoy (${dinero(tasaHoy, 'UYU')}). US$ ${fechaCorta(fecha, true)}: con el dólar del día que invertiste (${dinero(tasaIni, 'UYU')}).` };
+    const ok = s.puntos.filter((p) => p[3] > 0 && p[5] > 0);
+    if (mon !== 'USD' || ok.length < 2) return null;
+    const hoy = ok[ok.length - 1];
+    const ini = ok[0];
+    const factor = (hoy[3] / ini[3]) * (ini[5] / hoy[5]);
+    return { factor, desde: fechaCorta(ini[0]),
+      ayuda: `US$ hoy: en pesos de hoy con el dólar de hoy (${dinero(hoy[3], 'UYU')}). US$ ${fechaCorta(ini[0], true)}: en pesos de ese día con el dólar de ese día (${dinero(ini[3], 'UYU')}).` };
   }
+
 
   // la rayita de "Lo que valen" en la leyenda, del mismo color que la línea (verde si gana, rojo si pierde)
   function pintarLeyenda(resumen, caja) {
@@ -2179,26 +2181,12 @@
       const reales = fin && divisor ? puntosReales(s.puntos, aPesos, fin[5], divisor) : [];
       if (reales.length >= 2) {
         resumen.innerHTML = cabezaReal(reales[reales.length - 1], formato) + LEYENDA_REAL('Lo que valen') + avisosSerie;
-        const eje2r = monS === 'UYU' || !individual ? ejeDolarInicial(s, mon) : null;
+        const eje2r = individual ? null : ejeDolarInicial(s, mon);
         caja.innerHTML = graficoArea(reales, { formato, nombre: `Valor real de ${nombre}`, nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías', eje2: eje2r, bicolor: true });
         return;
       }
     }
-    // con el dólar de HOY para todos los días (sin ajustar nada): la parte en pesos no cambia con el dólar
-    const tasaHoy = (s.puntos.filter((p) => p[3] > 0).pop() || [])[3];
-    const fijo = ([, v, , tasa, , , , , pesos]) => {
-      if (v === null || v === undefined) return null;
-      if (individual) {
-        if (mon === monS) return v;
-        if (!tasaHoy) return null;
-        return mon === 'UYU' ? v * tasaHoy : v / tasaHoy;
-      }
-      const p = pesos || 0;                    // cartera: v está en US$ con el dólar de cada día
-      const usd = tasa ? v - p / tasa : v;     // la parte que ya está en dólares
-      if (!tasaHoy) return null;
-      return mon === 'UYU' ? usd * tasaHoy + p : usd + p / tasaHoy;
-    };
-    const puntos = s.puntos.map((c) => ({ t: tiempoDe(c[0]), v: fijo(c), f: textoPunto(c[0]) })).filter((p) => p.v !== null);
+    const puntos = s.puntos.map(([f, v, , tasa]) => ({ t: tiempoDe(f), v: aMon(v, tasa), f: textoPunto(f) })).filter((p) => p.v !== null);
     if (puntos.length < 2) {
       resumen.innerHTML = '';
       caja.innerHTML = vacio('tendencia', 'Todavía no hay historia', 'Cuando tus inversiones tengan más de un día, acá vas a ver cómo evolucionan.');
@@ -2207,8 +2195,7 @@
     const texto = rango === 'MAX' ? `desde el ${fechaCorta(s.puntos[0][0], true)}` : RANGOS_TXT[rango][1];
     resumen.innerHTML = cabezaSerie(puntos[puntos.length - 1].v, puntos[0].v, formato, texto)
       + `<div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que ${individual ? 'vale' : 'valen'}</span></div>${avisosSerie}`;
-    const eje2n = !individual || monS === 'UYU' ? ejeDolarInicial(s, mon) : null;
-    caja.innerHTML = graficoArea(puntos, { formato, nombre: `Lo que ${individual ? 'vale' : 'valen'} ${nombre}`, bicolor: true, eje2: eje2n });
+    caja.innerHTML = graficoArea(puntos, { formato, nombre: `Lo que ${individual ? 'vale' : 'valen'} ${nombre}`, bicolor: true });
   }
 
   // ---------------------------------------------- detalle de una inversión
