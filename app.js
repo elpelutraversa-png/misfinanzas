@@ -2119,15 +2119,17 @@
   }
   // Segunda escala del eje (solo en dólares): los mismos pesos pasados a dólares con el dólar
   // del primer día de la gráfica (en "Máx", el día que empezaste a invertir)
-  function ejeDolarInicial(s, mon, resumen) {
+  // Segunda escala (azul): los mismos pesos con el dólar del día que invertiste (sin ajustar nada)
+  function ejeDolarInicial(s, mon) {
     const conTasa = s.puntos.filter((p) => p[3] > 0);
-    if (mon !== 'USD' || conTasa.length < 2) return null;
+    if (mon !== 'USD' || !conTasa.length) return null;
     const tasaHoy = conTasa[conTasa.length - 1][3];
-    const tasaIni = conTasa[0][3];
-    const fecha = conTasa[0][0];
+    const tasaIni = s.tasa_inicio || conTasa[0][3];
+    const fecha = s.inicio || conTasa[0][0];
     return { factor: tasaHoy / tasaIni, desde: fechaCorta(fecha),
-      ayuda: `US$ hoy: con el dólar de hoy (${dinero(tasaHoy, 'UYU')}). US$ ${fechaCorta(fecha, true)}: los mismos pesos con el dólar de ese día (${dinero(tasaIni, 'UYU')}).` };
+      ayuda: `US$ hoy: con el dólar de hoy (${dinero(tasaHoy, 'UYU')}). US$ ${fechaCorta(fecha, true)}: con el dólar del día que invertiste (${dinero(tasaIni, 'UYU')}).` };
   }
+
   // la rayita de "Lo que valen" en la leyenda, del mismo color que la línea (verde si gana, rojo si pierde)
   function pintarLeyenda(resumen, caja) {
     const g = caja.querySelector('.grafico-area');
@@ -2169,16 +2171,7 @@
     }
     const avisosSerie = `${s.aviso ? `<span class="aviso-color">${svg('alerta', 16)}${esc(s.aviso)}</span>` : ''}
       ${s.aproximado && s.aproximado.length ? `<span class="aviso-color">${svg('alerta', 16)}Sin historia de precios de ${esc(s.aproximado.join(', '))}: se usó el precio de hoy.</span>` : ''}`;
-    if ((E.vistaInv || leerVistaInv()) === 'real' && mon === 'USD') {
-      // En dólares: se descuenta la inflación de EE. UU. (no la de Uruguay)
-      const realesUsd = puntosRealesUsd(s.puntos, monS);
-      if (realesUsd.length >= 2) {
-        resumen.innerHTML = cabezaReal(realesUsd[realesUsd.length - 1], formato) + LEYENDA_REAL('Lo que valen') + avisosSerie;
-        caja.innerHTML = graficoArea(realesUsd, { formato, nombre: `Valor real de ${nombre} en dólares`, nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías', bicolor: true });
-        return;
-      }
-    }
-    if ((E.vistaInv || leerVistaInv()) === 'real' && mon !== 'USD') {
+    if ((E.vistaInv || leerVistaInv()) === 'real') {
       const conUi = s.puntos.filter((p) => p[5]);
       const fin = conUi[conUi.length - 1];
       const aPesos = (x, tasa) => (monS === 'USD' ? (tasa ? x * tasa : null) : x);
@@ -2186,12 +2179,26 @@
       const reales = fin && divisor ? puntosReales(s.puntos, aPesos, fin[5], divisor) : [];
       if (reales.length >= 2) {
         resumen.innerHTML = cabezaReal(reales[reales.length - 1], formato) + LEYENDA_REAL('Lo que valen') + avisosSerie;
-        const eje2r = individual ? null : ejeDolarInicial(s, mon, resumen);
+        const eje2r = monS === 'UYU' || !individual ? ejeDolarInicial(s, mon) : null;
         caja.innerHTML = graficoArea(reales, { formato, nombre: `Valor real de ${nombre}`, nombre2: 'Lo que pagaste', nombre3: 'Si no lo invertías', eje2: eje2r, bicolor: true });
         return;
       }
     }
-    const puntos = s.puntos.map(([f, v, , tasa]) => ({ t: tiempoDe(f), v: aMon(v, tasa), f: textoPunto(f) })).filter((p) => p.v !== null);
+    // con el dólar de HOY para todos los días (sin ajustar nada): la parte en pesos no cambia con el dólar
+    const tasaHoy = (s.puntos.filter((p) => p[3] > 0).pop() || [])[3];
+    const fijo = ([, v, , tasa, , , , , pesos]) => {
+      if (v === null || v === undefined) return null;
+      if (individual) {
+        if (mon === monS) return v;
+        if (!tasaHoy) return null;
+        return mon === 'UYU' ? v * tasaHoy : v / tasaHoy;
+      }
+      const p = pesos || 0;                    // cartera: v está en US$ con el dólar de cada día
+      const usd = tasa ? v - p / tasa : v;     // la parte que ya está en dólares
+      if (!tasaHoy) return null;
+      return mon === 'UYU' ? usd * tasaHoy + p : usd + p / tasaHoy;
+    };
+    const puntos = s.puntos.map((c) => ({ t: tiempoDe(c[0]), v: fijo(c), f: textoPunto(c[0]) })).filter((p) => p.v !== null);
     if (puntos.length < 2) {
       resumen.innerHTML = '';
       caja.innerHTML = vacio('tendencia', 'Todavía no hay historia', 'Cuando tus inversiones tengan más de un día, acá vas a ver cómo evolucionan.');
@@ -2200,7 +2207,8 @@
     const texto = rango === 'MAX' ? `desde el ${fechaCorta(s.puntos[0][0], true)}` : RANGOS_TXT[rango][1];
     resumen.innerHTML = cabezaSerie(puntos[puntos.length - 1].v, puntos[0].v, formato, texto)
       + `<div class="leyenda-linea"><span><span class="trazo trazo-serie" aria-hidden="true"></span>Lo que ${individual ? 'vale' : 'valen'}</span></div>${avisosSerie}`;
-    caja.innerHTML = graficoArea(puntos, { formato, nombre: `Lo que ${individual ? 'vale' : 'valen'} ${nombre}`, bicolor: true });
+    const eje2n = !individual || monS === 'UYU' ? ejeDolarInicial(s, mon) : null;
+    caja.innerHTML = graficoArea(puntos, { formato, nombre: `Lo que ${individual ? 'vale' : 'valen'} ${nombre}`, bicolor: true, eje2: eje2n });
   }
 
   // ---------------------------------------------- detalle de una inversión

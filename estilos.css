@@ -1394,8 +1394,9 @@ span.circulo-cat:not(.icono-circulo) { width: 38px; height: 38px; flex: none; bo
   .evo-titulos + .segmentado, .tarjeta-cabeza > .segmentado { width: 100%; justify-content: space-between; }
   .ga-eje-y span, .ga-eje-y.doble span { left: auto; right: 2px; transform: translateY(calc(-100% - 3px)); font-size: calc(11.5px * var(--letra));
     background: color-mix(in srgb, var(--tarjeta) 80%, transparent); padding: 0 4px; border-radius: 4px; }
-  .ga-eje-y.doble small, .ga-eje-y.doble .ga-eje-tit { display: none; }
-  .ga-eje-y.doble b { min-width: 0; }
+  .ga-eje-y.doble span { gap: 8px; }
+  .ga-eje-y.doble b, .ga-eje-y.doble small { min-width: 0; }
+  .ga-eje-y.doble .ga-eje-tit { top: 0; transform: translateY(-100%); background: none; }
   .ga-eje-x .etq-menor { display: none; }
   .ga-plot { min-height: 200px; }
   .evo-plot, .cot-plot { height: 260px; }
